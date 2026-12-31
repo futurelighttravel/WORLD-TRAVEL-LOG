@@ -1,0 +1,1708 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>世界旅スコア | WORLD TRAVEL LOG</title>
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://unpkg.com/topojson-client@3"></script>
+  <style>
+    :root {
+      --bg: #EBF1F6;
+      --navy: #102542;
+      --navy-soft: #1E3A5F;
+      --gold: #E0A938;
+      --coral: #F97316;
+      --surface: #FFFFFF;
+      --muted: #64748B;
+      --line: #CBD5E1;
+      --lv5: #BE123C; /* 居住 / Lived */
+      --lv4: #EA580C; /* 宿泊 / Stayed */
+      --lv3: #D97706; /* 訪問 / Visited */
+      --lv2: #0D9488; /* 通過・接地 / Transit & Landed */
+      --lv1: #FEF3C7; /* WISH（行きたい） */
+      --lv0: #F8FAFC; /* 未設定 / Unset */
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      background: radial-gradient(circle at top, #DBEAFE 0%, var(--bg) 240px);
+      color: var(--navy);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 480px;
+      padding: 12px 14px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 上部バー */
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--navy);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      max-width: 240px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(16, 37, 66, 0.2);
+    }
+
+    .lang-toggle {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1.5px solid var(--navy);
+      border-radius: 999px;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .lang-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--navy);
+      cursor: pointer;
+    }
+
+    .lang-btn.active {
+      background: var(--navy);
+      color: #FFFFFF;
+    }
+
+    /* パスポートヘッダー */
+    .passport-header {
+      background: linear-gradient(135deg, var(--navy) 0%, #1D4ED8 140%);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 1.5px solid var(--gold);
+      box-shadow: 0 8px 20px rgba(16, 37, 66, 0.2);
+    }
+
+    .brand-eyebrow {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.16em;
+      color: #FDE68A;
+    }
+
+    .passport-header h1 {
+      margin: 2px 0 0;
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #FFFFFF;
+      border-radius: 10px;
+      padding: 6px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      cursor: pointer;
+    }
+
+    /* 搭乗券カード */
+    .boarding-pass {
+      background: var(--surface);
+      border-radius: 16px;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+      border: 1px solid var(--line);
+    }
+
+    .bp-top {
+      background: var(--navy-soft);
+      color: #FFFFFF;
+      padding: 7px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+    }
+
+    .bp-body {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: stretch;
+    }
+
+    .bp-main {
+      padding: 12px 14px;
+      border-right: 2px dashed var(--line);
+      position: relative;
+    }
+
+    .bp-main::before,
+    .bp-main::after {
+      content: "";
+      position: absolute;
+      right: -8px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--bg);
+      border: 1px solid var(--line);
+    }
+
+    .bp-main::before { top: -8px; }
+    .bp-main::after { bottom: -8px; }
+
+    .rank-label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .bp-caption {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+    }
+
+    .rank-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #FEF3C7;
+      color: #92400E;
+      border: 1px solid #F59E0B;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .score-line {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .score-value {
+      font-size: 34px;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--navy);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-unit {
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .meta-pills {
+      margin-left: auto;
+      display: flex;
+      gap: 5px;
+    }
+
+    .visited-pill, .wish-pill {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+    }
+
+    .visited-pill {
+      color: var(--navy-soft);
+      background: #E2E8F0;
+    }
+
+    .wish-pill {
+      color: #92400E;
+      background: #FEF3C7;
+      border: 1px solid #F59E0B;
+    }
+
+    .progress-wrap {
+      margin-top: 8px;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 6px;
+      background: #E2E8F0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--gold), var(--coral));
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .progress-text {
+      margin-top: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .bp-stub {
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: #F8FAFC;
+      min-width: 96px;
+    }
+
+    .rank-trigger-btn, .inspire-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 7px 8px;
+      font-size: 10px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      width: 100%;
+    }
+
+    .rank-trigger-btn {
+      background: var(--navy);
+      color: #FFFFFF;
+    }
+
+    .inspire-btn {
+      background: #FFF7ED;
+      color: #C2410C;
+      border: 1px solid #FDBA74;
+    }
+
+    /* 検索バー */
+    .quick-search-wrap {
+      position: relative;
+      width: 100%;
+    }
+
+    .quick-search-input {
+      width: 100%;
+      padding: 10px 14px 10px 38px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--surface);
+      color: var(--navy);
+      outline: none;
+    }
+
+    .quick-search-input:focus { border-color: var(--navy); }
+
+    .quick-search-icon {
+      position: absolute;
+      left: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      font-size: 15px;
+      pointer-events: none;
+    }
+
+    .search-results {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: var(--surface);
+      border: 1.5px solid var(--navy);
+      border-radius: 12px;
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 50;
+      display: none;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+    }
+
+    .search-results.open { display: block; }
+
+    .search-result-item {
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+      border-bottom: 1px solid #F1F5F9;
+      cursor: pointer;
+    }
+
+    .search-result-item:last-child { border-bottom: none; }
+    .search-result-item:hover { background: #F1F5F9; }
+
+    /* マップカード */
+    .map-card {
+      position: relative;
+      width: 100%;
+      height: 320px;
+      background: linear-gradient(180deg, #CFE4F7 0%, #E6F0FA 100%);
+      border: 1.5px solid var(--navy);
+      border-radius: 16px;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #world-map {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+
+    #world-map:active { cursor: grabbing; }
+
+    .country {
+      stroke: #475569;
+      stroke-width: 0.5;
+      vector-effect: non-scaling-stroke;
+      transition: fill 0.15s ease;
+      cursor: pointer;
+    }
+
+    .country.wish {
+      stroke: #D97706;
+      stroke-width: 1.4;
+      stroke-dasharray: 3 2;
+    }
+
+    .pin {
+      stroke: var(--navy);
+      stroke-width: 1.4;
+      cursor: pointer;
+      transition: fill 0.15s ease;
+    }
+
+    .pin.wish {
+      stroke: #D97706;
+      stroke-width: 2.2;
+    }
+
+    /* 凡例 */
+    .legend {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 6px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      pointer-events: none;
+      backdrop-filter: blur(4px);
+    }
+
+    .legend-title {
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 3px;
+      letter-spacing: 0.05em;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin: 2px 0;
+    }
+
+    .badge {
+      min-width: 18px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9px;
+      font-weight: 900;
+    }
+
+    .badge.dark {
+      color: var(--navy);
+      border: 1px solid #94A3B8;
+    }
+
+    .badge.wish {
+      color: #92400E;
+      border: 1px dashed #D97706;
+    }
+
+    /* コントロール行 */
+    .controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .secondary-btn {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--navy);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .zoom-slider-wrap {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      padding: 6px 12px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--navy);
+      cursor: pointer;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: var(--navy);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 14px;
+      padding: 13px 18px;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(16, 37, 66, 0.22);
+    }
+
+    /* モーダル共通 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.5);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      width: 100%;
+      max-width: 400px;
+      max-height: 84vh;
+      background: var(--surface);
+      border-radius: 20px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 40px rgba(15, 23, 42, 0.25);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--navy);
+    }
+
+    .close-btn {
+      background: #F1F5F9;
+      border: none;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      font-weight: 900;
+      color: var(--navy);
+      cursor: pointer;
+    }
+
+    .level-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .level-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 14px;
+      border: 1.5px solid var(--line);
+      border-radius: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      color: #FFFFFF;
+    }
+
+    .level-option.dark { color: var(--navy); }
+    .level-option.wish { color: #92400E; border-style: dashed; border-color: #D97706; }
+    .level-option.active { outline: 3px solid var(--navy); }
+
+    .search-input {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid var(--line);
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      background: #F8FAFC;
+    }
+
+    .filter-row {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+
+    .country-list, .ranking-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 46vh;
+    }
+
+    .country-row, .ranking-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #F8FAFC;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-weight: 700;
+      font-size: 13px;
+    }
+
+    .country-row { cursor: pointer; }
+
+    .ranking-row.is-me {
+      background: #FEF3C7;
+      border-color: #F59E0B;
+    }
+
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .rank-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #E2E8F0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      flex-shrink: 0;
+    }
+
+    .rank-num.top1 { background: #FACC15; }
+    .rank-num.top2 { background: #CBD5E1; }
+    .rank-num.top3 { background: #FDBA74; }
+
+    .rank-name {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 165px;
+    }
+
+    .rank-score {
+      text-align: right;
+      flex-shrink: 0;
+      font-weight: 900;
+    }
+
+    .rank-sub {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .user-form { display: flex; gap: 8px; }
+
+    .user-form button {
+      background: var(--navy);
+      color: #FFFFFF;
+      border: none;
+      border-radius: 10px;
+      padding: 0 14px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .form-msg { font-size: 12px; font-weight: 700; min-height: 16px; }
+    .form-msg.error { color: #B91C1C; }
+    .form-msg.ok { color: #0F766E; }
+
+    .note-box {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.45;
+      background: #F1F5F9;
+      padding: 8px 10px;
+      border-radius: 10px;
+    }
+
+    .inspire-card {
+      background: linear-gradient(135deg, #FFF7ED 0%, #FEF3C7 100%);
+      border: 1.5px solid #F59E0B;
+      border-radius: 16px;
+      padding: 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .inspire-dest {
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--navy);
+    }
+
+    .inspire-hook {
+      font-size: 13px;
+      font-weight: 700;
+      color: #92400E;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      padding: 11px;
+      border-radius: 12px;
+      font-weight: 800;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .tag {
+      font-size: 10px;
+      background: #E2E8F0;
+      color: var(--navy);
+      padding: 2px 6px;
+      border-radius: 5px;
+      margin-left: 6px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--navy);
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+      z-index: 200;
+    }
+
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="top-bar">
+      <button class="user-chip" id="open-user-chip">
+        <span>🪪</span>
+        <span id="txt-current-user">ユーザー登録</span>
+      </button>
+      <div class="lang-toggle">
+        <button class="lang-btn active" id="lang-ja">JP</button>
+        <button class="lang-btn" id="lang-en">EN</button>
+      </div>
+    </div>
+
+    <header class="passport-header">
+      <div>
+        <div class="brand-eyebrow">WORLD TRAVEL LOG</div>
+        <h1 id="txt-title">世界旅スコア</h1>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="reset-view-btn">
+          <span>🌐</span>
+          <span id="txt-reset">全体</span>
+        </button>
+        <button class="icon-btn" id="share-btn">
+          <span>✈️</span>
+          <span id="txt-share">シェア</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- 搭乗券カード -->
+    <section class="boarding-pass">
+      <div class="bp-top">
+        <span>BOARDING PASS</span>
+        <span>NEXT DESTINATION READY</span>
+      </div>
+      <div class="bp-body">
+        <div class="bp-main">
+          <div class="rank-label-row">
+            <span class="bp-caption">TOTAL SCORE</span>
+            <span class="rank-badge" id="rank-badge">パスポート準備中</span>
+          </div>
+          <div class="score-line">
+            <span class="score-value" id="total-score-num">0</span>
+            <span class="score-unit" id="total-score-unit">点</span>
+            <div class="meta-pills">
+              <span class="visited-pill" id="visited-pill">0 国・地域</span>
+              <span class="wish-pill" id="wish-pill">WISH 0</span>
+            </div>
+          </div>
+          <div class="progress-wrap">
+            <div class="progress-bar">
+              <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-text">
+              <span id="progress-left">次の称号まであと 11点</span>
+              <span id="progress-next">弾丸トラベラー</span>
+            </div>
+          </div>
+        </div>
+        <div class="bp-stub">
+          <button class="rank-trigger-btn" id="open-ranking-btn">
+            <span style="font-size:15px;">🏆</span>
+            <span id="txt-rank-btn">ランキング</span>
+          </button>
+          <button class="inspire-btn" id="open-inspire-btn">
+            <span style="font-size:15px;">✨</span>
+            <span id="txt-inspire-btn">旅先ガチャ</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <div class="quick-search-wrap">
+      <span class="quick-search-icon">🔍</span>
+      <input
+        type="text"
+        class="quick-search-input"
+        id="quick-search-input"
+        placeholder="国・地域を検索して移動（例: グアム, 日本）"
+        autocomplete="off"
+      />
+      <div class="search-results" id="quick-search-results"></div>
+    </div>
+
+    <div class="map-card">
+      <svg id="world-map" viewBox="0 0 960 500"></svg>
+      <div class="legend" id="legend-box"></div>
+    </div>
+
+    <div class="controls-row">
+      <button class="secondary-btn" id="toggle-legend-btn">凡例</button>
+      <div class="zoom-slider-wrap">
+        <span style="font-size:14px; font-weight:900;">＋</span>
+        <input type="range" id="zoom-slider" min="1" max="8" step="0.1" value="1" />
+      </div>
+    </div>
+
+    <button class="primary-btn" id="open-edit-btn">スタンプ帳を編集（一覧）</button>
+  </div>
+
+  <!-- レベル選択モーダル -->
+  <div class="modal-backdrop" id="level-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="modal-place-name"></span>
+        <button class="close-btn" id="close-level-modal">×</button>
+      </div>
+      <div class="level-list" id="level-options"></div>
+    </div>
+  </div>
+
+  <!-- 一覧編集モーダル -->
+  <div class="modal-backdrop" id="edit-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="txt-edit-title">スタンプ帳を編集</span>
+        <button class="close-btn" id="close-edit-modal">×</button>
+      </div>
+      <input type="text" class="search-input" id="search-input" placeholder="" />
+      <div class="filter-row">
+        <label><input type="checkbox" id="visited-only" /> <span id="txt-visited-only">訪問済みのみ</span></label>
+        <label><input type="checkbox" id="wish-only" /> <span id="txt-wish-only">WISHのみ</span></label>
+      </div>
+      <div class="country-list" id="country-list"></div>
+    </div>
+  </div>
+
+  <!-- ランキング＆ユーザー登録モーダル -->
+  <div class="modal-backdrop" id="ranking-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="txt-rank-title">🏆 スコアランキング</span>
+        <button class="close-btn" id="close-ranking-modal">×</button>
+      </div>
+      <form class="user-form" id="user-form">
+        <input type="text" class="search-input" id="username-input" maxlength="20" placeholder="ユーザー名を入力" />
+        <button type="submit" id="txt-register-btn">登録</button>
+      </form>
+      <div class="form-msg" id="user-form-msg"></div>
+      <div class="ranking-list" id="ranking-list"></div>
+      <div class="note-box" id="txt-rank-note"></div>
+    </div>
+  </div>
+
+  <!-- 旅先ガチャモーダル -->
+  <div class="modal-backdrop" id="inspire-modal">
+    <div class="modal">
+      <div class="modal-header">
+        <span id="txt-inspire-title">✨ 次の海外旅行ガチャ</span>
+        <button class="close-btn" id="close-inspire-modal">×</button>
+      </div>
+      <div class="inspire-card">
+        <div class="inspire-dest" id="inspire-dest">グアム</div>
+        <div class="inspire-hook" id="inspire-hook">青い海と週末フライトで気分リセット！</div>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary-btn" id="inspire-reroll-btn">引き直す</button>
+        <button class="primary-btn" id="inspire-wish-btn">WISHに追加＆地図へ</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const TITLES = [
+      { min: 0, max: 10, ja: "パスポート準備中", en: "Passport Ready", nextMin: 11, icon: "🪪" },
+      { min: 11, max: 30, ja: "弾丸トラベラー", en: "Weekend Explorer", nextMin: 31, icon: "🎒" },
+      { min: 31, max: 60, ja: "地球の歩き人", en: "Globe Trotter", nextMin: 61, icon: "🧭" },
+      { min: 61, max: 100, ja: "ワールドホッパー", en: "World Hopper", nextMin: 101, icon: "✈️" },
+      { min: 101, max: Infinity, ja: "地球制覇マスター", en: "World Master", nextMin: null, icon: "👑" }
+    ];
+
+    const TRAVEL_HOOKS = {
+      ja: [
+        "週末フライトで非日常へ。グルメと夜景を満喫！",
+        "海風とサンセットで心までリセットできる旅先。",
+        "歴史ある街並みとローカルカフェ巡りが楽しいエリア。",
+        "次のマイル・航空券セールで狙いたい注目デスティネーション！"
+      ],
+      en: [
+        "A quick getaway for great food, views, and fresh air.",
+        "Sunsets, ocean breezes, and unforgettable memories.",
+        "Cobblestone streets, markets, and local coffee culture.",
+        "A top pick for your next fare sale or award flight!"
+      ]
+    };
+
+    const I18N = {
+      ja: {
+        title: "世界旅スコア",
+        reset: "全体",
+        share: "シェア",
+        rankBtn: "ランキング",
+        inspireBtn: "旅先ガチャ",
+        inspireTitle: "✨ 次の海外旅行ガチャ",
+        reroll: "引き直す",
+        addWishGo: "WISHに追加＆地図へ",
+        wishAdded: "WISHに追加して地図をズームしました！",
+        rankTitle: "🏆 スコアランキング",
+        userUnset: "ユーザー登録",
+        userPlaceholder: "ユーザー名（重複不可）",
+        registerBtn: "登録",
+        updateNameBtn: "変更",
+        rankNote: "※ ブラウザ内（localStorage）のローカルランキングです。同じユーザー名（大文字・小文字を区別しない）は重複登録できません。",
+        errEmpty: "ユーザー名を入力してください。",
+        errTooShort: "2文字以上で入力してください。",
+        errDuplicate: "このユーザー名はすでに使われています。",
+        okRegistered: (name) => `「${name}」で登録しました！`,
+        okUpdated: (name) => `ユーザー名を「${name}」に変更しました！`,
+        noRankData: "まだ登録がありません。上からユーザー名を登録してスタート！",
+        visitedCount: (n) => `${n} 国・地域`,
+        wishPill: (n) => `WISH ${n}`,
+        youTag: "あなた",
+        legendToggle: "凡例",
+        legendTitle: "STAMP LEVEL",
+        editBtn: "スタンプ帳を編集（一覧）",
+        editTitle: "スタンプ帳を編集",
+        quickPlaceholder: "国・地域を検索して移動（例: グアム, 日本）",
+        searchPlaceholder: "国名・地域名で検索",
+        visitedOnly: "訪問済みのみ",
+        wishOnly: "WISHのみ",
+        notFound: "見つかりませんでした",
+        copied: "結果をコピーしました！",
+        unit: "点",
+        nextLeft: (remain) => `次の称号まであと ${remain}点`,
+        maxRank: "最高ランク到達！",
+        levelPrefix: (v, label) => v === 1 ? `WISH：${label}` : `${v}点：${label}`,
+        badgeText: (v, label) => v === 1 ? `WISH ${label}` : `${v}点 ${label}`,
+        shareText: (total, visited, wish, user, rankName) => {
+          const prefix = user ? `${user}さんの` : "私の";
+          return `${prefix}世界旅スコアは【${total}点】\n称号：「${rankName}」\n訪問：${visited} ／ WISH：${wish}\n#世界旅スコア`;
+        },
+        levels: [
+          { value: 5, label: "居住", desc: "住んだ", color: "#BE123C", cls: "" },
+          { value: 4, label: "宿泊", desc: "泊まった", color: "#EA580C", cls: "" },
+          { value: 3, label: "訪問", desc: "歩いた", color: "#D97706", cls: "" },
+          { value: 2, label: "通過・接地", desc: "乗り継ぎ・降り立った", color: "#0D9488", cls: "" },
+          { value: 1, label: "行きたい", desc: "WISH（0点）", color: "#FEF3C7", cls: "wish" },
+          { value: 0, label: "未設定", desc: "行ってない", color: "#F8FAFC", cls: "dark" }
+        ]
+      },
+      en: {
+        title: "World Travel Score",
+        reset: "Reset",
+        share: "Share",
+        rankBtn: "Ranking",
+        inspireBtn: "Trip Idea",
+        inspireTitle: "✨ Next Trip Generator",
+        reroll: "Spin Again",
+        addWishGo: "Add WISH & Zoom",
+        wishAdded: "Added to WISH and zoomed in!",
+        rankTitle: "🏆 Score Ranking",
+        userUnset: "Register Name",
+        userPlaceholder: "Unique username",
+        registerBtn: "Save",
+        updateNameBtn: "Rename",
+        rankNote: "* Local ranking saved in your browser (localStorage). Duplicate usernames (case-insensitive) are not allowed.",
+        errEmpty: "Please enter a username.",
+        errTooShort: "Use at least 2 characters.",
+        errDuplicate: "That username is already taken.",
+        okRegistered: (name) => `Registered as "${name}"!`,
+        okUpdated: (name) => `Renamed to "${name}"!`,
+        noRankData: "No players yet. Register above to join!",
+        visitedCount: (n) => `${n} places`,
+        wishPill: (n) => `WISH ${n}`,
+        youTag: "You",
+        legendToggle: "Legend",
+        legendTitle: "STAMP LEVEL",
+        editBtn: "Edit Stamp List",
+        editTitle: "Edit Stamp List",
+        quickPlaceholder: "Search & zoom (e.g. Guam, Japan)",
+        searchPlaceholder: "Search country/region",
+        visitedOnly: "Visited only",
+        wishOnly: "WISH only",
+        notFound: "No matches found",
+        copied: "Copied to clipboard!",
+        unit: " pts",
+        nextLeft: (remain) => `${remain} pts to next rank`,
+        maxRank: "Max rank reached!",
+        levelPrefix: (v, label) => v === 1 ? `WISH: ${label}` : `${v} pts: ${label}`,
+        badgeText: (v, label) => v === 1 ? `WISH` : `${v} ${label}`,
+        shareText: (total, visited, wish, user, rankName) => {
+          const prefix = user ? `${user}'s` : "My";
+          return `${prefix} World Travel Score: ${total} pts\nRank: "${rankName}"\nVisited: ${visited} | WISH: ${wish}\n#WorldTravelScore`;
+        },
+        levels: [
+          { value: 5, label: "Lived", desc: "Lived there", color: "#BE123C", cls: "" },
+          { value: 4, label: "Stayed", desc: "Overnight", color: "#EA580C", cls: "" },
+          { value: 3, label: "Visited", desc: "Explored", color: "#D97706", cls: "" },
+          { value: 2, label: "Transit / Landed", desc: "Layover or touched down", color: "#0D9488", cls: "" },
+          { value: 1, label: "Wishlist", desc: "Dream trip (0 pts)", color: "#FEF3C7", cls: "wish" },
+          { value: 0, label: "Unset", desc: "Not visited", color: "#F8FAFC", cls: "dark" }
+        ]
+      }
+    };
+
+    const LANG_KEY = "world_travel_score_lang";
+    const STORAGE_KEY = "world_travel_score_v3";
+    const USER_KEY = "world_travel_score_current_user";
+    const RANKING_KEY = "world_travel_score_ranking_v1";
+
+    let currentLang = localStorage.getItem(LANG_KEY) || "ja";
+    let currentUser = localStorage.getItem(USER_KEY) || "";
+    let scores = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    let rankingData = JSON.parse(localStorage.getItem(RANKING_KEY) || "[]");
+
+    const LEVEL_COLOR = { 5: "#BE123C", 4: "#EA580C", 3: "#D97706", 2: "#0D9488", 1: "#FEF3C7", 0: "#F8FAFC" };
+
+    const JP_NAMES = {
+      "004": "アフガニスタン", "008": "アルバニア", "010": "南極", "012": "アルジェリア",
+      "024": "アンゴラ", "031": "アゼルバイジャン", "032": "アルゼンチン", "036": "オーストラリア",
+      "040": "オーストリア", "044": "バハマ", "050": "バングラデシュ", "051": "アルメニア",
+      "056": "ベルギー", "064": "ブータン", "068": "ボリビア", "070": "ボスニア・ヘルツェゴビナ",
+      "072": "ボツワナ", "076": "ブラジル", "084": "ベリーズ", "090": "ソロモン諸島",
+      "096": "ブルネイ", "100": "ブルガリア", "104": "ミャンマー", "108": "ブルンジ",
+      "112": "ベラルーシ", "116": "カンボジア", "120": "カメルーン", "124": "カナダ",
+      "140": "中央アフリカ", "144": "スリランカ", "148": "チャド", "152": "チリ",
+      "156": "中国", "158": "台湾", "170": "コロンビア", "178": "コンゴ共和国",
+      "180": "コンゴ民主共和国", "188": "コスタリカ", "191": "クロアチア", "192": "キューバ",
+      "196": "キプロス", "203": "チェコ", "204": "ベナン", "208": "デンマーク",
+      "214": "ドミニカ共和国", "218": "エクアドル", "222": "エルサルバドル", "226": "赤道ギニア",
+      "231": "エチオピア", "232": "エリトリア", "233": "エストニア", "238": "フォークランド諸島",
+      "242": "フィジー", "246": "フィンランド", "250": "フランス", "260": "フランス領南方・南極地域",
+      "262": "ジブチ", "266": "ガボン", "268": "ジョージア", "270": "ガンビア",
+      "275": "パレスチナ", "276": "ドイツ", "288": "ガーナ", "300": "ギリシャ",
+      "304": "グリーンランド", "320": "グアテマラ", "324": "ギニア", "328": "ガイアナ",
+      "332": "ハイチ", "340": "ホンジュラス", "348": "ハンガリー", "352": "アイスランド",
+      "356": "インド", "360": "インドネシア", "364": "イラン", "368": "イラク",
+      "372": "アイルランド", "376": "イスラエル", "380": "イタリア", "384": "コートジボワール",
+      "388": "ジャマイカ", "392": "日本", "398": "カザフスタン", "400": "ヨルダン",
+      "404": "ケニア", "408": "北朝鮮", "410": "韓国", "414": "クウェート",
+      "417": "キルギス", "418": "ラオス", "422": "レバノン", "426": "レソト",
+      "428": "ラトビア", "430": "リベリア", "434": "リビア", "440": "リトアニア",
+      "442": "ルクセンブルク", "450": "マダガスカル", "454": "マラウイ", "458": "マレーシア",
+      "466": "マリ", "478": "モーリタニア", "484": "メキシコ", "496": "モンゴル",
+      "498": "モルドバ", "499": "モンテネグロ", "504": "モロッコ", "508": "モザンビーク",
+      "512": "オマーン", "516": "ナミビア", "524": "ネパール", "528": "オランダ",
+      "540": "ニューカレドニア", "548": "バヌアツ", "554": "ニュージーランド", "558": "ニカラグア",
+      "562": "ニジェール", "566": "ナイジェリア", "578": "ノルウェー", "586": "パキスタン",
+      "591": "パナマ", "598": "パプアニューギニア", "600": "パラグアイ", "604": "ペルー",
+      "608": "フィリピン", "616": "ポーランド", "620": "ポルトガル", "624": "ギニアビサウ",
+      "626": "東ティモール", "630": "プエルトリコ", "634": "カタール", "642": "ルーマニア",
+      "643": "ロシア", "646": "ルワンダ", "682": "サウジアラビア", "686": "セネガル",
+      "688": "セルビア", "694": "シエラレオネ", "703": "スロバキア", "704": "ベトナム",
+      "705": "スロベニア", "706": "ソマリア", "710": "南アフリカ", "716": "ジンバブエ",
+      "724": "スペイン", "728": "南スーダン", "729": "スーダン", "732": "西サハラ",
+      "740": "スリナム", "748": "エスワティニ", "752": "スウェーデン", "756": "スイス",
+      "760": "シリア", "762": "タジキスタン", "764": "タイ", "768": "トーゴ",
+      "780": "トリニダード・トバゴ", "784": "アラブ首長国連邦", "788": "チュニジア", "792": "トルコ",
+      "795": "トルクメニスタン", "800": "ウガンダ", "804": "ウクライナ", "807": "北マケドニア",
+      "818": "エジプト", "826": "イギリス", "834": "タンザニア", "840": "アメリカ",
+      "854": "ブルキナファソ", "858": "ウルグアイ", "860": "ウズベキスタン", "862": "ベネズエラ",
+      "887": "イエメン", "894": "ザンビア"
+    };
+
+    const JP_BY_EN_NAME = {
+      "Somaliland": "ソマリランド", "Kosovo": "コソボ", "N. Cyprus": "北キプロス",
+      "Northern Cyprus": "北キプロス", "W. Sahara": "西サハラ",
+      "Fr. S. Antarctic Lands": "フランス領南方・南極地域", "Falkland Is.": "フォークランド諸島",
+      "Solomon Is.": "ソロモン諸島", "Bosnia and Herz.": "ボスニア・ヘルツェゴビナ",
+      "Central African Rep.": "中央アフリカ", "Dem. Rep. Congo": "コンゴ民主共和国",
+      "Dominican Rep.": "ドミニカ共和国", "Eq. Guinea": "赤道ギニア",
+      "S. Sudan": "南スーダン", "eSwatini": "エスワティニ"
+    };
+
+    const EXTRA_PINS = [
+      { id: "PIN_GUAM", jaName: "グアム", enName: "Guam", jaSub: "アメリカ領", enSub: "US Territory", lon: 144.7937, lat: 13.4443 },
+      { id: "PIN_SAIPAN", jaName: "サイパン", enName: "Saipan", jaSub: "北マリアナ諸島", enSub: "Northern Mariana Islands", lon: 145.7545, lat: 15.1850 },
+      { id: "PIN_HAWAII", jaName: "ハワイ", enName: "Hawaii", jaSub: "アメリカ", enSub: "USA", lon: -157.8583, lat: 21.3069 },
+      { id: "PIN_HONGKONG", jaName: "香港", enName: "Hong Kong", jaSub: "特別行政区", enSub: "SAR", lon: 114.1694, lat: 22.3193 },
+      { id: "PIN_MACAU", jaName: "マカオ", enName: "Macau", jaSub: "特別行政区", enSub: "SAR", lon: 113.5439, lat: 22.1987 },
+      { id: "PIN_SINGAPORE", jaName: "シンガポール", enName: "Singapore", jaSub: "独立国", enSub: "Country", lon: 103.8198, lat: 1.3521 },
+      { id: "PIN_MALDIVES", jaName: "モルディブ", enName: "Maldives", jaSub: "独立国", enSub: "Country", lon: 73.2207, lat: 3.2028 },
+      { id: "PIN_PALAU", jaName: "パラオ", enName: "Palau", jaSub: "独立国", enSub: "Country", lon: 134.5825, lat: 7.5150 },
+      { id: "PIN_MALTA", jaName: "マルタ", enName: "Malta", jaSub: "独立国", enSub: "Country", lon: 14.3754, lat: 35.9375 },
+      { id: "PIN_BALI", jaName: "バリ島", enName: "Bali", jaSub: "インドネシア", enSub: "Indonesia", lon: 115.1889, lat: -8.4095 },
+      { id: "PIN_PHUKET", jaName: "プーケット", enName: "Phuket", jaSub: "タイ", enSub: "Thailand", lon: 98.3381, lat: 7.8804 },
+      { id: "PIN_JEJU", jaName: "チェジュ島", enName: "Jeju Island", jaSub: "韓国", enSub: "South Korea", lon: 126.5312, lat: 33.4996 }
+    ];
+
+    let allPlaces = [];
+    let currentInspirePlace = null;
+    const svg = d3.select("#world-map");
+    const g = svg.append("g");
+    const width = 960, height = 500;
+    const projection = d3.geoNaturalEarth1().scale(175).translate([width / 2, height / 2 + 15]);
+    const path = d3.geoPath().projection(projection);
+
+    const zoom = d3.zoom()
+      .scaleExtent([1, 8])
+      .on("zoom", (event) => {
+        g.attr("transform", event.transform);
+        const k = event.transform.k;
+        g.selectAll(".pin").attr("r", Math.max(3.5, 6.5 / Math.sqrt(k)));
+        document.getElementById("zoom-slider").value = k.toFixed(1);
+      });
+
+    svg.call(zoom);
+
+    function getTitleInfo(total) {
+      const idx = TITLES.findIndex(t => total >= t.min && total <= t.max);
+      const current = TITLES[idx >= 0 ? idx : 0];
+      const next = TITLES[idx + 1] || null;
+      return { current, next };
+    }
+
+    function getPlaceName(p) { return currentLang === "ja" ? p.jaName : p.enName; }
+    function getPlaceSub(p) { return currentLang === "ja" ? p.jaSub : p.enSub; }
+
+    function calcScore() {
+      let total = 0, visited = 0, wish = 0;
+      for (const val of Object.values(scores)) {
+        const n = Number(val) || 0;
+        if (n >= 2) {
+          total += n;
+          visited++;
+        } else if (n === 1) {
+          wish++;
+        }
+      }
+      return { total, visited, wish };
+    }
+
+    function saveScores() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+      syncMyRankingEntry();
+    }
+
+    function syncMyRankingEntry() {
+      if (!currentUser) return;
+      const { total, visited } = calcScore();
+      const idx = rankingData.findIndex(r => r.name.toLowerCase() === currentUser.toLowerCase());
+      if (idx >= 0) {
+        rankingData[idx].score = total;
+        rankingData[idx].visited = visited;
+        rankingData[idx].updatedAt = Date.now();
+      } else {
+        rankingData.push({ name: currentUser, score: total, visited, updatedAt: Date.now() });
+      }
+      localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+    }
+
+    function renderLegend() {
+      const t = I18N[currentLang];
+      const box = document.getElementById("legend-box");
+      box.innerHTML = `<div class="legend-title">${t.legendTitle}</div>` +
+        t.levels.map(lv => {
+          const extraCls = lv.value === 0 ? "dark" : (lv.value === 1 ? "wish" : "");
+          const labelText = lv.value === 1 ? "WISH" : lv.value;
+          return `
+            <div class="legend-item">
+              <span class="badge ${extraCls}" style="background:${lv.color}">${labelText}</span>
+              ${lv.label}
+            </div>
+          `;
+        }).join("");
+    }
+
+    function renderUserChip() {
+      const t = I18N[currentLang];
+      document.getElementById("txt-current-user").textContent = currentUser || t.userUnset;
+      document.getElementById("txt-register-btn").textContent = currentUser ? t.updateNameBtn : t.registerBtn;
+    }
+
+    function updateTotalScore() {
+      const t = I18N[currentLang];
+      const { total, visited, wish } = calcScore();
+      const { current, next } = getTitleInfo(total);
+      const rankName = currentLang === "ja" ? current.ja : current.en;
+
+      document.getElementById("total-score-num").textContent = total;
+      document.getElementById("total-score-unit").textContent = t.unit;
+      document.getElementById("visited-pill").textContent = t.visitedCount(visited);
+      document.getElementById("wish-pill").textContent = t.wishPill(wish);
+      document.getElementById("rank-badge").textContent = `${current.icon} ${rankName}`;
+
+      if (next) {
+        const range = next.min - current.min;
+        const pct = Math.max(0, Math.min(100, ((total - current.min) / range) * 100));
+        document.getElementById("progress-fill").style.width = `${pct}%`;
+        document.getElementById("progress-left").textContent = t.nextLeft(next.min - total);
+        document.getElementById("progress-next").textContent = `${next.icon} ${currentLang === "ja" ? next.ja : next.en}`;
+      } else {
+        document.getElementById("progress-fill").style.width = "100%";
+        document.getElementById("progress-left").textContent = t.maxRank;
+        document.getElementById("progress-next").textContent = "👑";
+      }
+
+      return { total, visited, wish, rankName };
+    }
+
+    function renderRankingList() {
+      const t = I18N[currentLang];
+      const list = document.getElementById("ranking-list");
+      list.innerHTML = "";
+
+      const sorted = [...rankingData].sort((a, b) => {
+        if (b.score !== a.score) return b.score - a.score;
+        if (b.visited !== a.visited) return b.visited - a.visited;
+        return a.name.localeCompare(b.name);
+      });
+
+      if (sorted.length === 0) {
+        list.innerHTML = `<div class="note-box" style="text-align:center;">${t.noRankData}</div>`;
+        return;
+      }
+
+      sorted.forEach((entry, index) => {
+        const rank = index + 1;
+        const isMe = currentUser && entry.name.toLowerCase() === currentUser.toLowerCase();
+        const row = document.createElement("div");
+        row.className = "ranking-row" + (isMe ? " is-me" : "");
+        const numClass = rank === 1 ? "top1" : rank === 2 ? "top2" : rank === 3 ? "top3" : "";
+        const titleInfo = getTitleInfo(entry.score).current;
+        const rankLabel = currentLang === "ja" ? titleInfo.ja : titleInfo.en;
+        row.innerHTML = `
+          <div class="rank-left">
+            <span class="rank-num ${numClass}">${rank}</span>
+            <div>
+              <div class="rank-name">${entry.name}${isMe ? `<span class="tag">${t.youTag}</span>` : ""}</div>
+              <div class="rank-sub">${titleInfo.icon} ${rankLabel}</div>
+            </div>
+          </div>
+          <div class="rank-score">
+            <div>${entry.score}${t.unit}</div>
+            <div class="rank-sub">${t.visitedCount(entry.visited)}</div>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem(LANG_KEY, lang);
+      document.documentElement.lang = lang;
+
+      document.getElementById("lang-ja").classList.toggle("active", lang === "ja");
+      document.getElementById("lang-en").classList.toggle("active", lang === "en");
+
+      const t = I18N[lang];
+      document.getElementById("txt-title").textContent = t.title;
+      document.getElementById("txt-reset").textContent = t.reset;
+      document.getElementById("txt-share").textContent = t.share;
+      document.getElementById("txt-rank-btn").textContent = t.rankBtn;
+      document.getElementById("txt-inspire-btn").textContent = t.inspireBtn;
+      document.getElementById("txt-inspire-title").textContent = t.inspireTitle;
+      document.getElementById("inspire-reroll-btn").textContent = t.reroll;
+      document.getElementById("inspire-wish-btn").textContent = t.addWishGo;
+      document.getElementById("txt-rank-title").textContent = t.rankTitle;
+      document.getElementById("username-input").placeholder = t.userPlaceholder;
+      document.getElementById("txt-rank-note").textContent = t.rankNote;
+      document.getElementById("toggle-legend-btn").textContent = t.legendToggle;
+      document.getElementById("open-edit-btn").textContent = t.editBtn;
+      document.getElementById("txt-edit-title").textContent = t.editTitle;
+      document.getElementById("quick-search-input").placeholder = t.quickPlaceholder;
+      document.getElementById("search-input").placeholder = t.searchPlaceholder;
+      document.getElementById("txt-visited-only").textContent = t.visitedOnly;
+      document.getElementById("txt-wish-only").textContent = t.wishOnly;
+
+      renderUserChip();
+      renderLegend();
+      updateTotalScore();
+      renderCountryList();
+      renderRankingList();
+    }
+
+    function refreshMapColors() {
+      g.selectAll(".country")
+        .attr("fill", d => LEVEL_COLOR[scores[getCountryId(d)] || 0])
+        .classed("wish", d => (scores[getCountryId(d)] || 0) === 1);
+
+      g.selectAll(".pin")
+        .attr("fill", d => LEVEL_COLOR[scores[d.id] || 0])
+        .classed("wish", d => (scores[d.id] || 0) === 1);
+
+      updateTotalScore();
+      renderRankingList();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    function getCountryId(d) {
+      if (d.id !== undefined && d.id !== null) return String(d.id).padStart(3, "0");
+      return "NAME_" + (d.properties?.name || "UNKNOWN");
+    }
+
+    function focusOnPlace(place) {
+      let x, y, scale;
+      if (place.isPin) {
+        [x, y] = projection([place.lon, place.lat]);
+        scale = 4.5;
+      } else if (place.feature) {
+        const [[x0, y0], [x1, y1]] = path.bounds(place.feature);
+        x = (x0 + x1) / 2;
+        y = (y0 + y1) / 2;
+        const dx = Math.max(20, x1 - x0);
+        const dy = Math.max(20, y1 - y0);
+        scale = Math.max(1.5, Math.min(6, 0.55 / Math.max(dx / width, dy / height)));
+      } else {
+        return;
+      }
+
+      svg.transition().duration(550).call(
+        zoom.transform,
+        d3.zoomIdentity.translate(width / 2, height / 2).scale(scale).translate(-x, -y)
+      );
+    }
+
+    function openLevelModal(place) {
+      const t = I18N[currentLang];
+      const name = getPlaceName(place);
+      const sub = getPlaceSub(place);
+      document.getElementById("modal-place-name").textContent = sub ? `${name} (${sub})` : name;
+
+      const currentLv = scores[place.id] || 0;
+      const wrap = document.getElementById("level-options");
+      wrap.innerHTML = "";
+      t.levels.forEach(lv => {
+        const btn = document.createElement("button");
+        btn.className = `level-option ${lv.cls}` + (currentLv === lv.value ? " active" : "");
+        btn.style.background = lv.color;
+        btn.innerHTML = `<span>${t.levelPrefix(lv.value, lv.label)}</span><span style="font-size:12px;">${lv.desc}</span>`;
+        btn.onclick = () => {
+          scores[place.id] = lv.value;
+          saveScores();
+          refreshMapColors();
+          renderCountryList();
+          document.getElementById("level-modal").classList.remove("open");
+        };
+        wrap.appendChild(btn);
+      });
+      document.getElementById("level-modal").classList.add("open");
+    }
+
+    function matchesQuery(p, q) {
+      return (p.jaName || "").toLowerCase().includes(q) ||
+             (p.enName || "").toLowerCase().includes(q) ||
+             (p.jaSub || "").toLowerCase().includes(q) ||
+             (p.enSub || "").toLowerCase().includes(q);
+    }
+
+    function renderCountryList() {
+      const t = I18N[currentLang];
+      const q = document.getElementById("search-input").value.trim().toLowerCase();
+      const visitedOnly = document.getElementById("visited-only").checked;
+      const wishOnly = document.getElementById("wish-only").checked;
+      const list = document.getElementById("country-list");
+      list.innerHTML = "";
+
+      const filtered = allPlaces.filter(p => {
+        const lv = scores[p.id] || 0;
+        if (visitedOnly && lv < 2) return false;
+        if (wishOnly && lv !== 1) return false;
+        if (!q) return true;
+        return matchesQuery(p, q);
+      });
+
+      filtered.forEach(p => {
+        const lv = scores[p.id] || 0;
+        const lvObj = t.levels.find(l => l.value === lv);
+        const sub = getPlaceSub(p);
+        const extraCls = lv === 0 ? "dark" : (lv === 1 ? "wish" : "");
+        const row = document.createElement("div");
+        row.className = "country-row";
+        row.innerHTML = `
+          <div>${getPlaceName(p)}${p.isPin ? `<span class="tag">${sub}</span>` : ""}</div>
+          <span class="badge ${extraCls}" style="background:${lvObj.color};">
+            ${t.badgeText(lv, lvObj.label)}
+          </span>
+        `;
+        row.onclick = () => openLevelModal(p);
+        list.appendChild(row);
+      });
+    }
+
+    // 旅先ガチャ
+    function rollInspiration() {
+      const candidates = allPlaces.filter(p => (scores[p.id] || 0) === 0);
+      const pool = candidates.length > 0 ? candidates : allPlaces;
+      currentInspirePlace = pool[Math.floor(Math.random() * pool.length)];
+      const hooks = TRAVEL_HOOKS[currentLang];
+      const hook = hooks[Math.floor(Math.random() * hooks.length)];
+      const sub = getPlaceSub(currentInspirePlace);
+      document.getElementById("inspire-dest").textContent = sub
+        ? `${getPlaceName(currentInspirePlace)} (${sub})`
+        : getPlaceName(currentInspirePlace);
+      document.getElementById("inspire-hook").textContent = hook;
+    }
+
+    document.getElementById("open-inspire-btn").addEventListener("click", () => {
+      rollInspiration();
+      document.getElementById("inspire-modal").classList.add("open");
+    });
+
+    document.getElementById("close-inspire-modal").addEventListener("click", () => {
+      document.getElementById("inspire-modal").classList.remove("open");
+    });
+
+    document.getElementById("inspire-reroll-btn").addEventListener("click", rollInspiration);
+
+    document.getElementById("inspire-wish-btn").addEventListener("click", () => {
+      if (!currentInspirePlace) return;
+      scores[currentInspirePlace.id] = 1;
+      saveScores();
+      refreshMapColors();
+      renderCountryList();
+      document.getElementById("inspire-modal").classList.remove("open");
+      focusOnPlace(currentInspirePlace);
+      showToast(I18N[currentLang].wishAdded);
+    });
+
+    const quickInput = document.getElementById("quick-search-input");
+    const quickResults = document.getElementById("quick-search-results");
+
+    quickInput.addEventListener("input", () => {
+      const t = I18N[currentLang];
+      const q = quickInput.value.trim().toLowerCase();
+      if (!q) {
+        quickResults.classList.remove("open");
+        quickResults.innerHTML = "";
+        return;
+      }
+
+      const matches = allPlaces.filter(p => matchesQuery(p, q)).slice(0, 10);
+      if (matches.length === 0) {
+        quickResults.innerHTML = `<div class="search-result-item" style="color:#64748B; cursor:default;">${t.notFound}</div>`;
+      } else {
+        quickResults.innerHTML = "";
+        matches.forEach(p => {
+          const lv = scores[p.id] || 0;
+          const lvObj = t.levels.find(l => l.value === lv);
+          const sub = getPlaceSub(p);
+          const extraCls = lv === 0 ? "dark" : (lv === 1 ? "wish" : "");
+          const item = document.createElement("div");
+          item.className = "search-result-item";
+          item.innerHTML = `
+            <div>${getPlaceName(p)}${p.isPin ? `<span class="tag">${sub}</span>` : ""}</div>
+            <span class="badge ${extraCls}" style="background:${lvObj.color};">
+              ${lv === 1 ? "WISH" : `${lv}${t.unit}`}
+            </span>
+          `;
+          item.onclick = () => {
+            quickResults.classList.remove("open");
+            quickInput.value = "";
+            focusOnPlace(p);
+            setTimeout(() => openLevelModal(p), 300);
+          };
+          quickResults.appendChild(item);
+        });
+      }
+      quickResults.classList.add("open");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".quick-search-wrap")) {
+        quickResults.classList.remove("open");
+      }
+    });
+
+    document.getElementById("user-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const t = I18N[currentLang];
+      const input = document.getElementById("username-input");
+      const msg = document.getElementById("user-form-msg");
+      const newName = input.value.trim();
+
+      msg.className = "form-msg";
+      if (!newName) { msg.textContent = t.errEmpty; msg.classList.add("error"); return; }
+      if (newName.length < 2) { msg.textContent = t.errTooShort; msg.classList.add("error"); return; }
+
+      const duplicate = rankingData.some(r => {
+        const same = r.name.toLowerCase() === newName.toLowerCase();
+        const isMyself = currentUser && r.name.toLowerCase() === currentUser.toLowerCase();
+        return same && !isMyself;
+      });
+
+      if (duplicate) { msg.textContent = t.errDuplicate; msg.classList.add("error"); return; }
+
+      const { total, visited } = calcScore();
+      if (currentUser) {
+        const idx = rankingData.findIndex(r => r.name.toLowerCase() === currentUser.toLowerCase());
+        if (idx >= 0) {
+          rankingData[idx] = { name: newName, score: total, visited, updatedAt: Date.now() };
+        } else {
+          rankingData.push({ name: newName, score: total, visited, updatedAt: Date.now() });
+        }
+        msg.textContent = t.okUpdated(newName);
+      } else {
+        rankingData.push({ name: newName, score: total, visited, updatedAt: Date.now() });
+        msg.textContent = t.okRegistered(newName);
+      }
+
+      currentUser = newName;
+      localStorage.setItem(USER_KEY, currentUser);
+      localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+
+      msg.classList.add("ok");
+      renderUserChip();
+      renderRankingList();
+    });
+
+    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
+      .then(res => res.json())
+      .then(world => {
+        const countries = topojson.feature(world, world.objects.countries).features;
+        const countryPlaces = countries.map(d => {
+          const id = getCountryId(d);
+          const enName = d.properties?.name || id;
+          const jaName = JP_NAMES[id] || JP_BY_EN_NAME[enName] || enName;
+          return { id, jaName, enName, jaSub: "", enSub: "", isPin: false, feature: d };
+        });
+
+        const pinPlaces = EXTRA_PINS.map(p => ({ ...p, isPin: true }));
+        allPlaces = [...pinPlaces, ...countryPlaces.sort((a, b) => a.jaName.localeCompare(b.jaName, "ja"))];
+
+        g.selectAll("path.country")
+          .data(countries)
+          .join("path")
+          .attr("class", "country")
+          .attr("d", path)
+          .attr("fill", d => LEVEL_COLOR[scores[getCountryId(d)] || 0])
+          .classed("wish", d => (scores[getCountryId(d)] || 0) === 1)
+          .on("click", (event, d) => {
+            const place = allPlaces.find(p => p.id === getCountryId(d));
+            if (place) openLevelModal(place);
+          });
+
+        g.selectAll("circle.pin")
+          .data(EXTRA_PINS)
+          .join("circle")
+          .attr("class", "pin")
+          .attr("cx", d => projection([d.lon, d.lat])[0])
+          .attr("cy", d => projection([d.lon, d.lat])[1])
+          .attr("r", 6.5)
+          .attr("fill", d => LEVEL_COLOR[scores[d.id] || 0])
+          .classed("wish", d => (scores[d.id] || 0) === 1)
+          .on("click", (event, d) => {
+            event.stopPropagation();
+            openLevelModal({ ...d, isPin: true });
+          });
+
+        applyLanguage(currentLang);
+      })
+      .catch(() => applyLanguage(currentLang));
+
+    function openRankingModal() {
+      syncMyRankingEntry();
+      document.getElementById("username-input").value = currentUser;
+      document.getElementById("user-form-msg").textContent = "";
+      renderRankingList();
+      document.getElementById("ranking-modal").classList.add("open");
+    }
+
+    document.getElementById("open-user-chip").addEventListener("click", openRankingModal);
+    document.getElementById("open-ranking-btn").addEventListener("click", openRankingModal);
+    document.getElementById("close-ranking-modal").addEventListener("click", () => {
+      document.getElementById("ranking-modal").classList.remove("open");
+    });
+
+    document.getElementById("lang-ja").addEventListener("click", () => applyLanguage("ja"));
+    document.getElementById("lang-en").addEventListener("click", () => applyLanguage("en"));
+
+    document.getElementById("zoom-slider").addEventListener("input", (e) => {
+      svg.transition().duration(100).call(zoom.scaleTo, Number(e.target.value));
+    });
+
+    document.getElementById("reset-view-btn").addEventListener("click", () => {
+      svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity);
+    });
+
+    document.getElementById("toggle-legend-btn").addEventListener("click", () => {
+      const box = document.getElementById("legend-box");
+      box.style.display = box.style.display === "none" ? "block" : "none";
+    });
+
+    document.getElementById("open-edit-btn").addEventListener("click", () => {
+      renderCountryList();
+      document.getElementById("edit-modal").classList.add("open");
+    });
+
+    document.getElementById("close-edit-modal").addEventListener("click", () => {
+      document.getElementById("edit-modal").classList.remove("open");
+    });
+
+    document.getElementById("close-level-modal").addEventListener("click", () => {
+      document.getElementById("level-modal").classList.remove("open");
+    });
+
+    document.getElementById("search-input").addEventListener("input", renderCountryList);
+    document.getElementById("visited-only").addEventListener("change", renderCountryList);
+    document.getElementById("wish-only").addEventListener("change", renderCountryList);
+
+    document.getElementById("share-btn").addEventListener("click", async () => {
+      const t = I18N[currentLang];
+      const { total, visited, wish, rankName } = updateTotalScore();
+      const text = t.shareText(total, visited, wish, currentUser, rankName);
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(t.copied);
+      } catch {
+        showToast(text);
+      }
+    });
+  </script>
+</body>
+</html>
