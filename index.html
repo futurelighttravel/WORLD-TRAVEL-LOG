@@ -4,6 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>世界旅スコア | WORLD TRAVEL LOG</title>
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#102542" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="世界旅スコア" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
   <script src="https://d3js.org/d3.v7.min.js"></script>
   <script src="https://unpkg.com/topojson-client@3"></script>
   <style>
@@ -16,15 +22,17 @@
       --surface: #FFFFFF;
       --muted: #64748B;
       --line: #CBD5E1;
-      --lv5: #BE123C; /* 居住 / Lived */
-      --lv4: #EA580C; /* 宿泊 / Stayed */
-      --lv3: #D97706; /* 訪問 / Visited */
-      --lv2: #0D9488; /* 通過・接地 / Transit & Landed */
-      --lv1: #FEF3C7; /* WISH（行きたい） */
-      --lv0: #F8FAFC; /* 未設定 / Unset */
+      --lv5: #BE123C;
+      --lv4: #EA580C;
+      --lv3: #D97706;
+      --lv2: #0D9488;
+      --lv1: #FEF3C7;
+      --lv0: #F8FAFC;
     }
 
-    * {
+    *,
+    *::before,
+    *::after {
       box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
     }
@@ -50,7 +58,6 @@
       gap: 12px;
     }
 
-    /* 上部バー */
     .top-bar {
       display: flex;
       justify-content: space-between;
@@ -101,7 +108,6 @@
       color: #FFFFFF;
     }
 
-    /* パスポートヘッダー */
     .passport-header {
       background: linear-gradient(135deg, var(--navy) 0%, #1D4ED8 140%);
       color: #FFFFFF;
@@ -148,7 +154,6 @@
       cursor: pointer;
     }
 
-    /* 搭乗券カード */
     .boarding-pass {
       background: var(--surface);
       border-radius: 16px;
@@ -333,7 +338,6 @@
       border: 1px solid #FDBA74;
     }
 
-    /* 検索バー */
     .quick-search-wrap {
       position: relative;
       width: 100%;
@@ -393,7 +397,6 @@
     .search-result-item:last-child { border-bottom: none; }
     .search-result-item:hover { background: #F1F5F9; }
 
-    /* マップカード */
     .map-card {
       position: relative;
       width: 100%;
@@ -440,7 +443,6 @@
       stroke-width: 2.2;
     }
 
-    /* 凡例 */
     .legend {
       position: absolute;
       top: 10px;
@@ -454,6 +456,8 @@
       pointer-events: none;
       backdrop-filter: blur(4px);
     }
+
+    .legend.hidden { display: none; }
 
     .legend-title {
       font-size: 10px;
@@ -492,7 +496,6 @@
       border: 1px dashed #D97706;
     }
 
-    /* コントロール行 */
     .controls-row {
       display: flex;
       align-items: center;
@@ -541,7 +544,6 @@
       box-shadow: 0 4px 12px rgba(16, 37, 66, 0.22);
     }
 
-    /* モーダル共通 */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -822,7 +824,6 @@
       </div>
     </header>
 
-    <!-- 搭乗券カード -->
     <section class="boarding-pass">
       <div class="bp-top">
         <span>BOARDING PASS</span>
@@ -893,7 +894,6 @@
     <button class="primary-btn" id="open-edit-btn">スタンプ帳を編集（一覧）</button>
   </div>
 
-  <!-- レベル選択モーダル -->
   <div class="modal-backdrop" id="level-modal">
     <div class="modal">
       <div class="modal-header">
@@ -904,7 +904,6 @@
     </div>
   </div>
 
-  <!-- 一覧編集モーダル -->
   <div class="modal-backdrop" id="edit-modal">
     <div class="modal">
       <div class="modal-header">
@@ -920,7 +919,6 @@
     </div>
   </div>
 
-  <!-- ランキング＆ユーザー登録モーダル -->
   <div class="modal-backdrop" id="ranking-modal">
     <div class="modal">
       <div class="modal-header">
@@ -934,10 +932,14 @@
       <div class="form-msg" id="user-form-msg"></div>
       <div class="ranking-list" id="ranking-list"></div>
       <div class="note-box" id="txt-rank-note"></div>
+      <div class="modal-actions" style="border-top:1px solid var(--line); padding-top:10px;">
+        <button type="button" class="secondary-btn" id="export-data-btn">バックアップ保存</button>
+        <button type="button" class="secondary-btn" id="import-data-btn">復元</button>
+        <input type="file" id="import-file-input" accept="application/json,.json" style="display:none;" />
+      </div>
     </div>
   </div>
 
-  <!-- 旅先ガチャモーダル -->
   <div class="modal-backdrop" id="inspire-modal">
     <div class="modal">
       <div class="modal-header">
@@ -945,19 +947,108 @@
         <button class="close-btn" id="close-inspire-modal">×</button>
       </div>
       <div class="inspire-card">
-        <div class="inspire-dest" id="inspire-dest">グアム</div>
-        <div class="inspire-hook" id="inspire-hook">青い海と週末フライトで気分リセット！</div>
+        <div class="inspire-dest" id="inspire-dest">---</div>
+        <div class="inspire-hook" id="inspire-hook"></div>
       </div>
       <div class="modal-actions">
-        <button class="secondary-btn" id="inspire-reroll-btn">引き直す</button>
-        <button class="primary-btn" id="inspire-wish-btn">WISHに追加＆地図へ</button>
+        <button type="button" class="secondary-btn" id="inspire-reroll-btn">引き直す</button>
+        <button type="button" class="primary-btn" id="inspire-wish-btn">WISHに追加＆地図へ</button>
       </div>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    window.__cloudReady = false;
+    window.__cloudUser = null;
+    window.__cloudDb = null;
+    window.__cloudAppId = typeof __app_id !== "undefined" ? __app_id : "default-app-id";
+
+    window.saveProfileToCloud = async function (payload) {
+      if (!window.__cloudReady || !window.__cloudUser || !window.__cloudDb) return;
+      try {
+        const uid = window.__cloudUser.uid;
+        const ref = doc(window.__cloudDb, "artifacts", window.__cloudAppId, "public", "data", "travel_rankings", uid);
+        await setDoc(ref, {
+          uid,
+          name: payload.name,
+          score: Number(payload.score) || 0,
+          visited: Number(payload.visited) || 0,
+          wish: Number(payload.wish) || 0,
+          scoresJson: JSON.stringify(payload.scores || {}),
+          updatedAt: Date.now()
+        });
+      } catch (err) {
+        console.error("Cloud save error:", err);
+      }
+    };
+
+    (async () => {
+      try {
+        if (typeof __firebase_config === "undefined") return;
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== "undefined" && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) return;
+
+        window.__cloudUser = user;
+        window.__cloudDb = db;
+        window.__cloudReady = true;
+
+        const rankingsRef = collection(db, "artifacts", window.__cloudAppId, "public", "data", "travel_rankings");
+        onSnapshot(
+          rankingsRef,
+          (snapshot) => {
+            const list = [];
+            let myCloudDoc = null;
+            snapshot.forEach((docSnap) => {
+              const data = docSnap.data();
+              if (!data) return;
+              list.push({
+                uid: data.uid || docSnap.id,
+                name: data.name || "Traveler",
+                score: Number(data.score) || 0,
+                visited: Number(data.visited) || 0,
+                wish: Number(data.wish) || 0,
+                updatedAt: Number(data.updatedAt) || 0
+              });
+              if (docSnap.id === user.uid) myCloudDoc = data;
+            });
+            if (typeof window.onCloudRankingsUpdate === "function") {
+              window.onCloudRankingsUpdate(list, myCloudDoc);
+            }
+          },
+          (err) => {
+            console.error("Ranking listener error:", err);
+          }
+        );
+      } catch (err) {
+        console.error("Cloud init failed:", err);
+      }
+    })();
+  </script>
+
   <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
     const TITLES = [
       { min: 0, max: 10, ja: "パスポート準備中", en: "Passport Ready", nextMin: 11, icon: "🪪" },
       { min: 11, max: 30, ja: "弾丸トラベラー", en: "Weekend Explorer", nextMin: 31, icon: "🎒" },
@@ -997,7 +1088,7 @@
         userPlaceholder: "ユーザー名（重複不可）",
         registerBtn: "登録",
         updateNameBtn: "変更",
-        rankNote: "※ ブラウザ内（localStorage）のローカルランキングです。同じユーザー名（大文字・小文字を区別しない）は重複登録できません。",
+        rankNote: "※ クラウド（リアルタイム共有）に保存され、他のユーザーとスコアを競えます。同じユーザー名（大文字・小文字を区別しない）は重複登録できません。",
         errEmpty: "ユーザー名を入力してください。",
         errTooShort: "2文字以上で入力してください。",
         errDuplicate: "このユーザー名はすでに使われています。",
@@ -1050,7 +1141,7 @@
         userPlaceholder: "Unique username",
         registerBtn: "Save",
         updateNameBtn: "Rename",
-        rankNote: "* Local ranking saved in your browser (localStorage). Duplicate usernames (case-insensitive) are not allowed.",
+        rankNote: "* Saved to the cloud in real time so you can compete with other travelers. Duplicate usernames (case-insensitive) are not allowed.",
         errEmpty: "Please enter a username.",
         errTooShort: "Use at least 2 characters.",
         errDuplicate: "That username is already taken.",
@@ -1097,8 +1188,17 @@
 
     let currentLang = localStorage.getItem(LANG_KEY) || "ja";
     let currentUser = localStorage.getItem(USER_KEY) || "";
-    let scores = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    let rankingData = JSON.parse(localStorage.getItem(RANKING_KEY) || "[]");
+    let scores = safeParseJSON(localStorage.getItem(STORAGE_KEY), {});
+    let rankingData = safeParseJSON(localStorage.getItem(RANKING_KEY), []);
+
+    function safeParseJSON(raw, fallback) {
+      try {
+        const parsed = JSON.parse(raw || "");
+        return parsed ?? fallback;
+      } catch {
+        return fallback;
+      }
+    }
 
     const LEVEL_COLOR = { 5: "#BE123C", 4: "#EA580C", 3: "#D97706", 2: "#0D9488", 1: "#FEF3C7", 0: "#F8FAFC" };
 
@@ -1149,192 +1249,178 @@
       "887": "イエメン", "894": "ザンビア"
     };
 
-    const JP_BY_EN_NAME = {
-      "Somaliland": "ソマリランド", "Kosovo": "コソボ", "N. Cyprus": "北キプロス",
-      "Northern Cyprus": "北キプロス", "W. Sahara": "西サハラ",
-      "Fr. S. Antarctic Lands": "フランス領南方・南極地域", "Falkland Is.": "フォークランド諸島",
-      "Solomon Is.": "ソロモン諸島", "Bosnia and Herz.": "ボスニア・ヘルツェゴビナ",
-      "Central African Rep.": "中央アフリカ", "Dem. Rep. Congo": "コンゴ民主共和国",
-      "Dominican Rep.": "ドミニカ共和国", "Eq. Guinea": "赤道ギニア",
-      "S. Sudan": "南スーダン", "eSwatini": "エスワティニ"
-    };
-
-    const EXTRA_PINS = [
-      { id: "PIN_GUAM", jaName: "グアム", enName: "Guam", jaSub: "アメリカ領", enSub: "US Territory", lon: 144.7937, lat: 13.4443 },
-      { id: "PIN_SAIPAN", jaName: "サイパン", enName: "Saipan", jaSub: "北マリアナ諸島", enSub: "Northern Mariana Islands", lon: 145.7545, lat: 15.1850 },
-      { id: "PIN_HAWAII", jaName: "ハワイ", enName: "Hawaii", jaSub: "アメリカ", enSub: "USA", lon: -157.8583, lat: 21.3069 },
-      { id: "PIN_HONGKONG", jaName: "香港", enName: "Hong Kong", jaSub: "特別行政区", enSub: "SAR", lon: 114.1694, lat: 22.3193 },
-      { id: "PIN_MACAU", jaName: "マカオ", enName: "Macau", jaSub: "特別行政区", enSub: "SAR", lon: 113.5439, lat: 22.1987 },
-      { id: "PIN_SINGAPORE", jaName: "シンガポール", enName: "Singapore", jaSub: "独立国", enSub: "Country", lon: 103.8198, lat: 1.3521 },
-      { id: "PIN_MALDIVES", jaName: "モルディブ", enName: "Maldives", jaSub: "独立国", enSub: "Country", lon: 73.2207, lat: 3.2028 },
-      { id: "PIN_PALAU", jaName: "パラオ", enName: "Palau", jaSub: "独立国", enSub: "Country", lon: 134.5825, lat: 7.5150 },
-      { id: "PIN_MALTA", jaName: "マルタ", enName: "Malta", jaSub: "独立国", enSub: "Country", lon: 14.3754, lat: 35.9375 },
-      { id: "PIN_BALI", jaName: "バリ島", enName: "Bali", jaSub: "インドネシア", enSub: "Indonesia", lon: 115.1889, lat: -8.4095 },
-      { id: "PIN_PHUKET", jaName: "プーケット", enName: "Phuket", jaSub: "タイ", enSub: "Thailand", lon: 98.3381, lat: 7.8804 },
-      { id: "PIN_JEJU", jaName: "チェジュ島", enName: "Jeju Island", jaSub: "韓国", enSub: "South Korea", lon: 126.5312, lat: 33.4996 }
+    const EXTRA_REGIONS = [
+      { id: "reg-hk", ja: "香港", en: "Hong Kong", coords: [114.17, 22.32] },
+      { id: "reg-mo", ja: "マカオ", en: "Macao", coords: [113.54, 22.20] },
+      { id: "reg-sg", ja: "シンガポール", en: "Singapore", coords: [103.82, 1.35] },
+      { id: "reg-gu", ja: "グアム", en: "Guam", coords: [144.79, 13.44] },
+      { id: "reg-mp", ja: "サイパン（北マリアナ）", en: "Saipan", coords: [145.73, 15.18] },
+      { id: "reg-pr", ja: "プエルトリコ", en: "Puerto Rico", coords: [-66.59, 18.22] },
+      { id: "reg-va", ja: "バチカン", en: "Vatican City", coords: [12.45, 41.90] },
+      { id: "reg-mc", ja: "モナコ", en: "Monaco", coords: [7.42, 43.73] },
+      { id: "reg-ad", ja: "アンドラ", en: "Andorra", coords: [1.52, 42.51] },
+      { id: "reg-sm", ja: "サンマリノ", en: "San Marino", coords: [12.46, 43.94] },
+      { id: "reg-li", ja: "リヒテンシュタイン", en: "Liechtenstein", coords: [9.55, 47.14] },
+      { id: "reg-mt", ja: "マルタ", en: "Malta", coords: [14.51, 35.90] },
+      { id: "reg-mv", ja: "モルディブ", en: "Maldives", coords: [73.22, 3.20] },
+      { id: "reg-sc", ja: "セーシェル", en: "Seychelles", coords: [55.49, -4.68] },
+      { id: "reg-mu", ja: "モーリシャス", en: "Mauritius", coords: [57.55, -20.35] },
+      { id: "reg-pf", ja: "タヒチ（仏領ポリネシア）", en: "Tahiti", coords: [-149.41, -17.65] },
+      { id: "reg-re", ja: "レユニオン", en: "Reunion", coords: [55.53, -21.11] },
+      { id: "reg-cw", ja: "キュラソー", en: "Curacao", coords: [-68.99, 12.17] },
+      { id: "reg-aw", ja: "アルバ", en: "Aruba", coords: [-70.03, 12.52] },
+      { id: "reg-bm", ja: "バミューダ", en: "Bermuda", coords: [-64.75, 32.31] },
+      { id: "reg-ky", ja: "ケイマン諸島", en: "Cayman Islands", coords: [-81.25, 19.31] },
+      { id: "reg-fo", ja: "フェロー諸島", en: "Faroe Islands", coords: [-6.91, 61.89] },
+      { id: "reg-gi", ja: "ジブラルタル", en: "Gibraltar", coords: [-5.35, 36.14] },
+      { id: "reg-xk", ja: "コソボ", en: "Kosovo", coords: [20.90, 42.60] },
+      { id: "reg-ps", ja: "パレスチナ", en: "Palestine", coords: [35.23, 31.95] }
     ];
 
-    let allPlaces = [];
+    let places = [];
+    let placeMap = new Map();
+    let selectedPlaceId = null;
     let currentInspirePlace = null;
-    const svg = d3.select("#world-map");
-    const g = svg.append("g");
-    const width = 960, height = 500;
-    const projection = d3.geoNaturalEarth1().scale(175).translate([width / 2, height / 2 + 15]);
-    const path = d3.geoPath().projection(projection);
 
+    const svg = d3.select("#world-map");
+    const gMap = svg.append("g");
+    const gCountries = gMap.append("g");
+    const gPins = gMap.append("g");
+
+    const projection = d3.geoNaturalEarth1().scale(175).translate([480, 260]);
+    const pathGen = d3.geoPath().projection(projection);
+
+    const zoomSlider = document.getElementById("zoom-slider");
     const zoom = d3.zoom()
       .scaleExtent([1, 8])
       .on("zoom", (event) => {
-        g.attr("transform", event.transform);
-        const k = event.transform.k;
-        g.selectAll(".pin").attr("r", Math.max(3.5, 6.5 / Math.sqrt(k)));
-        document.getElementById("zoom-slider").value = k.toFixed(1);
+        gMap.attr("transform", event.transform);
+        zoomSlider.value = event.transform.k.toFixed(1);
       });
 
     svg.call(zoom);
 
-    function getTitleInfo(total) {
-      const idx = TITLES.findIndex(t => total >= t.min && total <= t.max);
-      const current = TITLES[idx >= 0 ? idx : 0];
-      const next = TITLES[idx + 1] || null;
-      return { current, next };
+    zoomSlider.addEventListener("input", (e) => {
+      const k = parseFloat(e.target.value);
+      svg.transition().duration(120).call(zoom.scaleTo, k);
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
     }
 
-    function getPlaceName(p) { return currentLang === "ja" ? p.jaName : p.enName; }
-    function getPlaceSub(p) { return currentLang === "ja" ? p.jaSub : p.enSub; }
+    function getPlaceName(place, lang = currentLang) {
+      return lang === "en" ? place.en : place.ja;
+    }
 
-    function calcScore() {
+    function getLevelMeta(value, lang = currentLang) {
+      const v = Number(value) || 0;
+      return I18N[lang].levels.find((l) => l.value === v) || I18N[lang].levels[5];
+    }
+
+    function computeStats(scoreObj = scores) {
       let total = 0, visited = 0, wish = 0;
-      for (const val of Object.values(scores)) {
-        const n = Number(val) || 0;
-        if (n >= 2) {
-          total += n;
-          visited++;
-        } else if (n === 1) {
-          wish++;
+      for (const p of places) {
+        const lv = Number(scoreObj[p.id] || 0);
+        if (lv >= 2) {
+          total += lv;
+          visited += 1;
+        } else if (lv === 1) {
+          wish += 1;
         }
       }
       return { total, visited, wish };
     }
 
-    function saveScores() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
-      syncMyRankingEntry();
+    function getTitleInfo(total) {
+      const current = TITLES.find((t) => total >= t.min && total <= t.max) || TITLES[0];
+      const next = current.nextMin ? TITLES.find((t) => t.min === current.nextMin) : null;
+      let progress = 100;
+      let remain = 0;
+      if (next) {
+        const span = next.min - current.min;
+        progress = Math.max(0, Math.min(100, ((total - current.min) / span) * 100));
+        remain = Math.max(0, next.min - total);
+      }
+      return { current, next, progress, remain };
     }
 
-    function syncMyRankingEntry() {
-      if (!currentUser) return;
-      const { total, visited } = calcScore();
-      const idx = rankingData.findIndex(r => r.name.toLowerCase() === currentUser.toLowerCase());
-      if (idx >= 0) {
-        rankingData[idx].score = total;
-        rankingData[idx].visited = visited;
-        rankingData[idx].updatedAt = Date.now();
-      } else {
-        rankingData.push({ name: currentUser, score: total, visited, updatedAt: Date.now() });
-      }
-      localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+    function normalizeUsername(name) {
+      return name.trim().replace(/\s+/g, " ").toLowerCase();
     }
+
+    function syncCurrentUserRanking() {
+      if (!currentUser) return;
+      const stats = computeStats();
+      const norm = normalizeUsername(currentUser);
+      const myUid = window.__cloudUser ? window.__cloudUser.uid : null;
+      const idx = rankingData.findIndex((r) => (myUid && r.uid === myUid) || normalizeUsername(r.name) === norm);
+      const entry = {
+        uid: myUid || undefined,
+        name: currentUser,
+        score: stats.total,
+        visited: stats.visited,
+        wish: stats.wish,
+        updatedAt: Date.now()
+      };
+      if (idx >= 0) rankingData[idx] = entry;
+      else rankingData.push(entry);
+      localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+
+      if (typeof window.saveProfileToCloud === "function") {
+        window.saveProfileToCloud({
+          name: currentUser,
+          score: stats.total,
+          visited: stats.visited,
+          wish: stats.wish,
+          scores
+        });
+      }
+    }
+
+    window.onCloudRankingsUpdate = function (cloudList, myCloudDoc) {
+      rankingData = cloudList;
+      localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+
+      if (myCloudDoc) {
+        if (!currentUser && myCloudDoc.name) {
+          currentUser = myCloudDoc.name;
+          localStorage.setItem(USER_KEY, currentUser);
+        }
+        if (Object.keys(scores).length === 0 && myCloudDoc.scoresJson) {
+          const restored = safeParseJSON(myCloudDoc.scoresJson, {});
+          if (restored && typeof restored === "object" && Object.keys(restored).length > 0) {
+            scores = restored;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+            paintMap();
+            updateScoreBoard();
+          }
+        }
+      }
+      applyI18n();
+    };
 
     function renderLegend() {
       const t = I18N[currentLang];
       const box = document.getElementById("legend-box");
       box.innerHTML = `<div class="legend-title">${t.legendTitle}</div>` +
-        t.levels.map(lv => {
-          const extraCls = lv.value === 0 ? "dark" : (lv.value === 1 ? "wish" : "");
-          const labelText = lv.value === 1 ? "WISH" : lv.value;
-          return `
-            <div class="legend-item">
-              <span class="badge ${extraCls}" style="background:${lv.color}">${labelText}</span>
-              ${lv.label}
-            </div>
-          `;
+        t.levels.map((l) => {
+          const badgeCls = l.value === 0 ? "badge dark" : (l.value === 1 ? "badge wish" : "badge");
+          const badgeText = l.value === 1 ? "WISH" : l.value;
+          return `<div class="legend-item"><span class="${badgeCls}" style="background:${l.color}">${badgeText}</span><span>${l.label}</span></div>`;
         }).join("");
     }
 
-    function renderUserChip() {
+    function applyI18n() {
       const t = I18N[currentLang];
+      document.documentElement.lang = currentLang;
+      document.getElementById("lang-ja").classList.toggle("active", currentLang === "ja");
+      document.getElementById("lang-en").classList.toggle("active", currentLang === "en");
+
       document.getElementById("txt-current-user").textContent = currentUser || t.userUnset;
-      document.getElementById("txt-register-btn").textContent = currentUser ? t.updateNameBtn : t.registerBtn;
-    }
-
-    function updateTotalScore() {
-      const t = I18N[currentLang];
-      const { total, visited, wish } = calcScore();
-      const { current, next } = getTitleInfo(total);
-      const rankName = currentLang === "ja" ? current.ja : current.en;
-
-      document.getElementById("total-score-num").textContent = total;
-      document.getElementById("total-score-unit").textContent = t.unit;
-      document.getElementById("visited-pill").textContent = t.visitedCount(visited);
-      document.getElementById("wish-pill").textContent = t.wishPill(wish);
-      document.getElementById("rank-badge").textContent = `${current.icon} ${rankName}`;
-
-      if (next) {
-        const range = next.min - current.min;
-        const pct = Math.max(0, Math.min(100, ((total - current.min) / range) * 100));
-        document.getElementById("progress-fill").style.width = `${pct}%`;
-        document.getElementById("progress-left").textContent = t.nextLeft(next.min - total);
-        document.getElementById("progress-next").textContent = `${next.icon} ${currentLang === "ja" ? next.ja : next.en}`;
-      } else {
-        document.getElementById("progress-fill").style.width = "100%";
-        document.getElementById("progress-left").textContent = t.maxRank;
-        document.getElementById("progress-next").textContent = "👑";
-      }
-
-      return { total, visited, wish, rankName };
-    }
-
-    function renderRankingList() {
-      const t = I18N[currentLang];
-      const list = document.getElementById("ranking-list");
-      list.innerHTML = "";
-
-      const sorted = [...rankingData].sort((a, b) => {
-        if (b.score !== a.score) return b.score - a.score;
-        if (b.visited !== a.visited) return b.visited - a.visited;
-        return a.name.localeCompare(b.name);
-      });
-
-      if (sorted.length === 0) {
-        list.innerHTML = `<div class="note-box" style="text-align:center;">${t.noRankData}</div>`;
-        return;
-      }
-
-      sorted.forEach((entry, index) => {
-        const rank = index + 1;
-        const isMe = currentUser && entry.name.toLowerCase() === currentUser.toLowerCase();
-        const row = document.createElement("div");
-        row.className = "ranking-row" + (isMe ? " is-me" : "");
-        const numClass = rank === 1 ? "top1" : rank === 2 ? "top2" : rank === 3 ? "top3" : "";
-        const titleInfo = getTitleInfo(entry.score).current;
-        const rankLabel = currentLang === "ja" ? titleInfo.ja : titleInfo.en;
-        row.innerHTML = `
-          <div class="rank-left">
-            <span class="rank-num ${numClass}">${rank}</span>
-            <div>
-              <div class="rank-name">${entry.name}${isMe ? `<span class="tag">${t.youTag}</span>` : ""}</div>
-              <div class="rank-sub">${titleInfo.icon} ${rankLabel}</div>
-            </div>
-          </div>
-          <div class="rank-score">
-            <div>${entry.score}${t.unit}</div>
-            <div class="rank-sub">${t.visitedCount(entry.visited)}</div>
-          </div>
-        `;
-        list.appendChild(row);
-      });
-    }
-
-    function applyLanguage(lang) {
-      currentLang = lang;
-      localStorage.setItem(LANG_KEY, lang);
-      document.documentElement.lang = lang;
-
-      document.getElementById("lang-ja").classList.toggle("active", lang === "ja");
-      document.getElementById("lang-en").classList.toggle("active", lang === "en");
-
-      const t = I18N[lang];
       document.getElementById("txt-title").textContent = t.title;
       document.getElementById("txt-reset").textContent = t.reset;
       document.getElementById("txt-share").textContent = t.share;
@@ -1345,6 +1431,7 @@
       document.getElementById("inspire-wish-btn").textContent = t.addWishGo;
       document.getElementById("txt-rank-title").textContent = t.rankTitle;
       document.getElementById("username-input").placeholder = t.userPlaceholder;
+      document.getElementById("txt-register-btn").textContent = currentUser ? t.updateNameBtn : t.registerBtn;
       document.getElementById("txt-rank-note").textContent = t.rankNote;
       document.getElementById("toggle-legend-btn").textContent = t.legendToggle;
       document.getElementById("open-edit-btn").textContent = t.editBtn;
@@ -1353,356 +1440,411 @@
       document.getElementById("search-input").placeholder = t.searchPlaceholder;
       document.getElementById("txt-visited-only").textContent = t.visitedOnly;
       document.getElementById("txt-wish-only").textContent = t.wishOnly;
+      document.getElementById("total-score-unit").textContent = t.unit;
 
-      renderUserChip();
       renderLegend();
-      updateTotalScore();
-      renderCountryList();
+      updateScoreBoard();
       renderRankingList();
+      if (selectedPlaceId) openLevelModal(selectedPlaceId);
+      if (document.getElementById("edit-modal").classList.contains("open")) renderCountryList();
+      if (currentInspirePlace) renderInspireCard();
     }
 
-    function refreshMapColors() {
-      g.selectAll(".country")
-        .attr("fill", d => LEVEL_COLOR[scores[getCountryId(d)] || 0])
-        .classed("wish", d => (scores[getCountryId(d)] || 0) === 1);
-
-      g.selectAll(".pin")
-        .attr("fill", d => LEVEL_COLOR[scores[d.id] || 0])
-        .classed("wish", d => (scores[d.id] || 0) === 1);
-
-      updateTotalScore();
-      renderRankingList();
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById("toast");
-      el.textContent = msg;
-      el.classList.add("show");
-      setTimeout(() => el.classList.remove("show"), 1800);
-    }
-
-    function getCountryId(d) {
-      if (d.id !== undefined && d.id !== null) return String(d.id).padStart(3, "0");
-      return "NAME_" + (d.properties?.name || "UNKNOWN");
-    }
-
-    function focusOnPlace(place) {
-      let x, y, scale;
-      if (place.isPin) {
-        [x, y] = projection([place.lon, place.lat]);
-        scale = 4.5;
-      } else if (place.feature) {
-        const [[x0, y0], [x1, y1]] = path.bounds(place.feature);
-        x = (x0 + x1) / 2;
-        y = (y0 + y1) / 2;
-        const dx = Math.max(20, x1 - x0);
-        const dy = Math.max(20, y1 - y0);
-        scale = Math.max(1.5, Math.min(6, 0.55 / Math.max(dx / width, dy / height)));
-      } else {
-        return;
-      }
-
-      svg.transition().duration(550).call(
-        zoom.transform,
-        d3.zoomIdentity.translate(width / 2, height / 2).scale(scale).translate(-x, -y)
-      );
-    }
-
-    function openLevelModal(place) {
+    function updateScoreBoard() {
       const t = I18N[currentLang];
-      const name = getPlaceName(place);
-      const sub = getPlaceSub(place);
-      document.getElementById("modal-place-name").textContent = sub ? `${name} (${sub})` : name;
+      const { total, visited, wish } = computeStats();
+      const { current, next, progress, remain } = getTitleInfo(total);
 
-      const currentLv = scores[place.id] || 0;
-      const wrap = document.getElementById("level-options");
-      wrap.innerHTML = "";
-      t.levels.forEach(lv => {
-        const btn = document.createElement("button");
-        btn.className = `level-option ${lv.cls}` + (currentLv === lv.value ? " active" : "");
-        btn.style.background = lv.color;
-        btn.innerHTML = `<span>${t.levelPrefix(lv.value, lv.label)}</span><span style="font-size:12px;">${lv.desc}</span>`;
-        btn.onclick = () => {
-          scores[place.id] = lv.value;
-          saveScores();
-          refreshMapColors();
-          renderCountryList();
-          document.getElementById("level-modal").classList.remove("open");
-        };
-        wrap.appendChild(btn);
-      });
-      document.getElementById("level-modal").classList.add("open");
+      document.getElementById("total-score-num").textContent = total;
+      document.getElementById("visited-pill").textContent = t.visitedCount(visited);
+      document.getElementById("wish-pill").textContent = t.wishPill(wish);
+      document.getElementById("rank-badge").textContent = `${current.icon} ${current[currentLang]}`;
+      document.getElementById("progress-fill").style.width = `${progress}%`;
+      document.getElementById("progress-left").textContent = next ? t.nextLeft(remain) : t.maxRank;
+      document.getElementById("progress-next").textContent = next ? `${next.icon} ${next[currentLang]}` : "";
     }
 
-    function matchesQuery(p, q) {
-      return (p.jaName || "").toLowerCase().includes(q) ||
-             (p.enName || "").toLowerCase().includes(q) ||
-             (p.jaSub || "").toLowerCase().includes(q) ||
-             (p.enSub || "").toLowerCase().includes(q);
+    function paintMap() {
+      gCountries.selectAll("path.country")
+        .attr("fill", (d) => LEVEL_COLOR[Number(scores[d.id] || 0)])
+        .classed("wish", (d) => Number(scores[d.id] || 0) === 1);
+
+      gPins.selectAll("circle.pin")
+        .attr("fill", (d) => LEVEL_COLOR[Number(scores[d.id] || 0)])
+        .classed("wish", (d) => Number(scores[d.id] || 0) === 1);
+    }
+
+    function zoomToPlace(place) {
+      if (place.type === "country" && place.feature) {
+        const bounds = pathGen.bounds(place.feature);
+        const dx = bounds[1][0] - bounds[0][0];
+        const dy = bounds[1][1] - bounds[0][1];
+        const x = (bounds[0][0] + bounds[1][0]) / 2;
+        const y = (bounds[0][1] + bounds[1][1]) / 2;
+        const scale = Math.max(1.8, Math.min(7, 0.65 / Math.max(dx / 960, dy / 500)));
+        const transform = d3.zoomIdentity.translate(480 - scale * x, 250 - scale * y).scale(scale);
+        svg.transition().duration(550).call(zoom.transform, transform);
+      } else if (place.coords) {
+        const [px, py] = projection(place.coords);
+        const scale = 5.5;
+        const transform = d3.zoomIdentity.translate(480 - scale * px, 250 - scale * py).scale(scale);
+        svg.transition().duration(550).call(zoom.transform, transform);
+      }
+    }
+
+    function openLevelModal(placeId) {
+      const place = placeMap.get(placeId);
+      if (!place) return;
+      selectedPlaceId = placeId;
+      const t = I18N[currentLang];
+      const currentLv = Number(scores[placeId] || 0);
+
+      document.getElementById("modal-place-name").textContent = getPlaceName(place);
+      const container = document.getElementById("level-options");
+      container.innerHTML = "";
+
+      t.levels.forEach((lv) => {
+        const btn = document.createElement("button");
+        btn.className = `level-option ${lv.cls} ${currentLv === lv.value ? "active" : ""}`;
+        btn.style.background = lv.color;
+        btn.innerHTML = `<span>${t.levelPrefix(lv.value, lv.label)}</span><span>${lv.desc}</span>`;
+        btn.addEventListener("click", () => {
+          if (lv.value === 0) delete scores[placeId];
+          else scores[placeId] = lv.value;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+          syncCurrentUserRanking();
+          paintMap();
+          updateScoreBoard();
+          renderRankingList();
+          closeModal("level-modal");
+          if (document.getElementById("edit-modal").classList.contains("open")) renderCountryList();
+        });
+        container.appendChild(btn);
+      });
+
+      openModal("level-modal");
     }
 
     function renderCountryList() {
-      const t = I18N[currentLang];
       const q = document.getElementById("search-input").value.trim().toLowerCase();
       const visitedOnly = document.getElementById("visited-only").checked;
       const wishOnly = document.getElementById("wish-only").checked;
-      const list = document.getElementById("country-list");
-      list.innerHTML = "";
+      const listEl = document.getElementById("country-list");
+      const t = I18N[currentLang];
 
-      const filtered = allPlaces.filter(p => {
-        const lv = scores[p.id] || 0;
+      const filtered = places.filter((p) => {
+        const lv = Number(scores[p.id] || 0);
         if (visitedOnly && lv < 2) return false;
         if (wishOnly && lv !== 1) return false;
         if (!q) return true;
-        return matchesQuery(p, q);
+        return p.ja.toLowerCase().includes(q) || p.en.toLowerCase().includes(q);
       });
 
-      filtered.forEach(p => {
-        const lv = scores[p.id] || 0;
-        const lvObj = t.levels.find(l => l.value === lv);
-        const sub = getPlaceSub(p);
-        const extraCls = lv === 0 ? "dark" : (lv === 1 ? "wish" : "");
+      listEl.innerHTML = "";
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="text-align:center;color:#64748B;padding:16px;">${t.notFound}</div>`;
+        return;
+      }
+
+      filtered.slice(0, 120).forEach((p) => {
+        const lv = Number(scores[p.id] || 0);
+        const meta = getLevelMeta(lv);
+        const badgeCls = lv === 0 ? "badge dark" : (lv === 1 ? "badge wish" : "badge");
         const row = document.createElement("div");
         row.className = "country-row";
         row.innerHTML = `
-          <div>${getPlaceName(p)}${p.isPin ? `<span class="tag">${sub}</span>` : ""}</div>
-          <span class="badge ${extraCls}" style="background:${lvObj.color};">
-            ${t.badgeText(lv, lvObj.label)}
-          </span>
+          <span>${getPlaceName(p)}${p.type === "region" ? `<span class="tag">${currentLang === "ja" ? "地域" : "Region"}</span>` : ""}</span>
+          <span class="${badgeCls}" style="background:${meta.color}">${t.badgeText(lv, meta.label)}</span>
         `;
-        row.onclick = () => openLevelModal(p);
-        list.appendChild(row);
+        row.addEventListener("click", () => {
+          closeModal("edit-modal");
+          zoomToPlace(p);
+          openLevelModal(p.id);
+        });
+        listEl.appendChild(row);
       });
     }
 
-    // 旅先ガチャ
-    function rollInspiration() {
-      const candidates = allPlaces.filter(p => (scores[p.id] || 0) === 0);
-      const pool = candidates.length > 0 ? candidates : allPlaces;
-      currentInspirePlace = pool[Math.floor(Math.random() * pool.length)];
-      const hooks = TRAVEL_HOOKS[currentLang];
-      const hook = hooks[Math.floor(Math.random() * hooks.length)];
-      const sub = getPlaceSub(currentInspirePlace);
-      document.getElementById("inspire-dest").textContent = sub
-        ? `${getPlaceName(currentInspirePlace)} (${sub})`
-        : getPlaceName(currentInspirePlace);
-      document.getElementById("inspire-hook").textContent = hook;
+    function renderRankingList() {
+      const t = I18N[currentLang];
+      const listEl = document.getElementById("ranking-list");
+      const sorted = [...rankingData].sort((a, b) => b.score - a.score || b.visited - a.visited || a.name.localeCompare(b.name));
+
+      if (!sorted.length) {
+        listEl.innerHTML = `<div style="text-align:center;color:#64748B;padding:16px;font-size:13px;">${t.noRankData}</div>`;
+        return;
+      }
+
+      const myNorm = currentUser ? normalizeUsername(currentUser) : "";
+      const myUid = window.__cloudUser ? window.__cloudUser.uid : null;
+      listEl.innerHTML = sorted.map((item, idx) => {
+        const rank = idx + 1;
+        const topCls = rank === 1 ? "top1" : rank === 2 ? "top2" : rank === 3 ? "top3" : "";
+        const isMe = (myUid && item.uid === myUid) || (myNorm && normalizeUsername(item.name) === myNorm);
+        return `
+          <div class="ranking-row ${isMe ? "is-me" : ""}">
+            <div class="rank-left">
+              <span class="rank-num ${topCls}">${rank}</span>
+              <span class="rank-name">${escapeHtml(item.name)}${isMe ? `<span class="tag">${t.youTag}</span>` : ""}</span>
+            </div>
+            <div class="rank-score">
+              <div>${item.score}${t.unit}</div>
+              <div class="rank-sub">${t.visitedCount(item.visited)} / WISH ${item.wish || 0}</div>
+            </div>
+          </div>
+        `;
+      }).join("");
     }
 
-    document.getElementById("open-inspire-btn").addEventListener("click", () => {
-      rollInspiration();
-      document.getElementById("inspire-modal").classList.add("open");
-    });
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
 
-    document.getElementById("close-inspire-modal").addEventListener("click", () => {
-      document.getElementById("inspire-modal").classList.remove("open");
-    });
+    function pickInspirePlace() {
+      const candidates = places.filter((p) => Number(scores[p.id] || 0) === 0 && p.id !== "010");
+      const pool = candidates.length ? candidates : places;
+      currentInspirePlace = pool[Math.floor(Math.random() * pool.length)];
+      renderInspireCard();
+    }
 
-    document.getElementById("inspire-reroll-btn").addEventListener("click", rollInspiration);
-
-    document.getElementById("inspire-wish-btn").addEventListener("click", () => {
+    function renderInspireCard() {
       if (!currentInspirePlace) return;
-      scores[currentInspirePlace.id] = 1;
-      saveScores();
-      refreshMapColors();
-      renderCountryList();
-      document.getElementById("inspire-modal").classList.remove("open");
-      focusOnPlace(currentInspirePlace);
-      showToast(I18N[currentLang].wishAdded);
-    });
+      const hooks = TRAVEL_HOOKS[currentLang];
+      document.getElementById("inspire-dest").textContent = getPlaceName(currentInspirePlace);
+      document.getElementById("inspire-hook").textContent = hooks[Math.floor(Math.random() * hooks.length)];
+    }
+
+    function openModal(id) { document.getElementById(id).classList.add("open"); }
+    function closeModal(id) { document.getElementById(id).classList.remove("open"); }
 
     const quickInput = document.getElementById("quick-search-input");
     const quickResults = document.getElementById("quick-search-results");
 
     quickInput.addEventListener("input", () => {
-      const t = I18N[currentLang];
       const q = quickInput.value.trim().toLowerCase();
-      if (!q) {
-        quickResults.classList.remove("open");
-        quickResults.innerHTML = "";
-        return;
-      }
-
-      const matches = allPlaces.filter(p => matchesQuery(p, q)).slice(0, 10);
-      if (matches.length === 0) {
-        quickResults.innerHTML = `<div class="search-result-item" style="color:#64748B; cursor:default;">${t.notFound}</div>`;
-      } else {
-        quickResults.innerHTML = "";
-        matches.forEach(p => {
-          const lv = scores[p.id] || 0;
-          const lvObj = t.levels.find(l => l.value === lv);
-          const sub = getPlaceSub(p);
-          const extraCls = lv === 0 ? "dark" : (lv === 1 ? "wish" : "");
-          const item = document.createElement("div");
-          item.className = "search-result-item";
-          item.innerHTML = `
-            <div>${getPlaceName(p)}${p.isPin ? `<span class="tag">${sub}</span>` : ""}</div>
-            <span class="badge ${extraCls}" style="background:${lvObj.color};">
-              ${lv === 1 ? "WISH" : `${lv}${t.unit}`}
-            </span>
-          `;
-          item.onclick = () => {
-            quickResults.classList.remove("open");
-            quickInput.value = "";
-            focusOnPlace(p);
-            setTimeout(() => openLevelModal(p), 300);
-          };
-          quickResults.appendChild(item);
-        });
-      }
+      if (!q) { quickResults.classList.remove("open"); return; }
+      const matches = places.filter((p) => p.ja.toLowerCase().includes(q) || p.en.toLowerCase().includes(q)).slice(0, 8);
+      if (!matches.length) { quickResults.classList.remove("open"); return; }
+      quickResults.innerHTML = matches.map((p) => {
+        const lv = Number(scores[p.id] || 0);
+        const meta = getLevelMeta(lv);
+        return `<div class="search-result-item" data-id="${p.id}"><span>${getPlaceName(p)}</span><span class="tag">${I18N[currentLang].badgeText(lv, meta.label)}</span></div>`;
+      }).join("");
       quickResults.classList.add("open");
     });
 
+    quickResults.addEventListener("click", (e) => {
+      const item = e.target.closest(".search-result-item");
+      if (!item) return;
+      const place = placeMap.get(item.dataset.id);
+      quickResults.classList.remove("open");
+      quickInput.value = "";
+      if (place) { zoomToPlace(place); openLevelModal(place.id); }
+    });
+
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".quick-search-wrap")) {
-        quickResults.classList.remove("open");
+      if (!e.target.closest(".quick-search-wrap")) quickResults.classList.remove("open");
+    });
+
+    document.getElementById("lang-ja").addEventListener("click", () => { currentLang = "ja"; localStorage.setItem(LANG_KEY, "ja"); applyI18n(); });
+    document.getElementById("lang-en").addEventListener("click", () => { currentLang = "en"; localStorage.setItem(LANG_KEY, "en"); applyI18n(); });
+    document.getElementById("reset-view-btn").addEventListener("click", () => svg.transition().duration(450).call(zoom.transform, d3.zoomIdentity));
+    document.getElementById("toggle-legend-btn").addEventListener("click", () => {
+      document.getElementById("legend-box").classList.toggle("hidden");
+    });
+
+    document.getElementById("share-btn").addEventListener("click", async () => {
+      const t = I18N[currentLang];
+      const { total, visited, wish } = computeStats();
+      const { current } = getTitleInfo(total);
+      const text = t.shareText(total, visited, wish, currentUser, current[currentLang]);
+      if (navigator.share) {
+        try { await navigator.share({ title: t.title, text }); return; } catch {}
       }
+      try { await navigator.clipboard.writeText(text); showToast(t.copied); } catch { showToast(text); }
+    });
+
+    document.getElementById("open-user-chip").addEventListener("click", () => {
+      document.getElementById("username-input").value = currentUser;
+      document.getElementById("user-form-msg").textContent = "";
+      renderRankingList();
+      openModal("ranking-modal");
+    });
+
+    document.getElementById("open-ranking-btn").addEventListener("click", () => {
+      document.getElementById("username-input").value = currentUser;
+      document.getElementById("user-form-msg").textContent = "";
+      renderRankingList();
+      openModal("ranking-modal");
     });
 
     document.getElementById("user-form").addEventListener("submit", (e) => {
       e.preventDefault();
       const t = I18N[currentLang];
-      const input = document.getElementById("username-input");
-      const msg = document.getElementById("user-form-msg");
-      const newName = input.value.trim();
+      const msgEl = document.getElementById("user-form-msg");
+      const rawName = document.getElementById("username-input").value.trim().replace(/\s+/g, " ");
+      if (!rawName) { msgEl.textContent = t.errEmpty; msgEl.className = "form-msg error"; return; }
+      if (rawName.length < 2) { msgEl.textContent = t.errTooShort; msgEl.className = "form-msg error"; return; }
 
-      msg.className = "form-msg";
-      if (!newName) { msg.textContent = t.errEmpty; msg.classList.add("error"); return; }
-      if (newName.length < 2) { msg.textContent = t.errTooShort; msg.classList.add("error"); return; }
-
-      const duplicate = rankingData.some(r => {
-        const same = r.name.toLowerCase() === newName.toLowerCase();
-        const isMyself = currentUser && r.name.toLowerCase() === currentUser.toLowerCase();
-        return same && !isMyself;
+      const normNew = normalizeUsername(rawName);
+      const normOld = currentUser ? normalizeUsername(currentUser) : "";
+      const myUid = window.__cloudUser ? window.__cloudUser.uid : null;
+      const duplicate = rankingData.some((r) => {
+        if (myUid && r.uid === myUid) return false;
+        return normalizeUsername(r.name) === normNew && normalizeUsername(r.name) !== normOld;
       });
+      if (duplicate) { msgEl.textContent = t.errDuplicate; msgEl.className = "form-msg error"; return; }
 
-      if (duplicate) { msg.textContent = t.errDuplicate; msg.classList.add("error"); return; }
-
-      const { total, visited } = calcScore();
-      if (currentUser) {
-        const idx = rankingData.findIndex(r => r.name.toLowerCase() === currentUser.toLowerCase());
-        if (idx >= 0) {
-          rankingData[idx] = { name: newName, score: total, visited, updatedAt: Date.now() };
-        } else {
-          rankingData.push({ name: newName, score: total, visited, updatedAt: Date.now() });
-        }
-        msg.textContent = t.okUpdated(newName);
-      } else {
-        rankingData.push({ name: newName, score: total, visited, updatedAt: Date.now() });
-        msg.textContent = t.okRegistered(newName);
-      }
-
-      currentUser = newName;
+      const isRename = Boolean(currentUser);
+      if (isRename) rankingData = rankingData.filter((r) => normalizeUsername(r.name) !== normOld);
+      currentUser = rawName;
       localStorage.setItem(USER_KEY, currentUser);
-      localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+      syncCurrentUserRanking();
+      applyI18n();
+      msgEl.textContent = isRename ? t.okUpdated(rawName) : t.okRegistered(rawName);
+      msgEl.className = "form-msg ok";
+    });
 
-      msg.classList.add("ok");
-      renderUserChip();
+    document.getElementById("open-inspire-btn").addEventListener("click", () => { pickInspirePlace(); openModal("inspire-modal"); });
+    document.getElementById("inspire-reroll-btn").addEventListener("click", pickInspirePlace);
+    document.getElementById("inspire-wish-btn").addEventListener("click", () => {
+      if (!currentInspirePlace) return;
+      scores[currentInspirePlace.id] = 1;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+      syncCurrentUserRanking();
+      paintMap();
+      updateScoreBoard();
       renderRankingList();
+      closeModal("inspire-modal");
+      zoomToPlace(currentInspirePlace);
+      showToast(I18N[currentLang].wishAdded);
     });
 
-    fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json")
-      .then(res => res.json())
-      .then(world => {
-        const countries = topojson.feature(world, world.objects.countries).features;
-        const countryPlaces = countries.map(d => {
-          const id = getCountryId(d);
-          const enName = d.properties?.name || id;
-          const jaName = JP_NAMES[id] || JP_BY_EN_NAME[enName] || enName;
-          return { id, jaName, enName, jaSub: "", enSub: "", isPin: false, feature: d };
-        });
-
-        const pinPlaces = EXTRA_PINS.map(p => ({ ...p, isPin: true }));
-        allPlaces = [...pinPlaces, ...countryPlaces.sort((a, b) => a.jaName.localeCompare(b.jaName, "ja"))];
-
-        g.selectAll("path.country")
-          .data(countries)
-          .join("path")
-          .attr("class", "country")
-          .attr("d", path)
-          .attr("fill", d => LEVEL_COLOR[scores[getCountryId(d)] || 0])
-          .classed("wish", d => (scores[getCountryId(d)] || 0) === 1)
-          .on("click", (event, d) => {
-            const place = allPlaces.find(p => p.id === getCountryId(d));
-            if (place) openLevelModal(place);
-          });
-
-        g.selectAll("circle.pin")
-          .data(EXTRA_PINS)
-          .join("circle")
-          .attr("class", "pin")
-          .attr("cx", d => projection([d.lon, d.lat])[0])
-          .attr("cy", d => projection([d.lon, d.lat])[1])
-          .attr("r", 6.5)
-          .attr("fill", d => LEVEL_COLOR[scores[d.id] || 0])
-          .classed("wish", d => (scores[d.id] || 0) === 1)
-          .on("click", (event, d) => {
-            event.stopPropagation();
-            openLevelModal({ ...d, isPin: true });
-          });
-
-        applyLanguage(currentLang);
-      })
-      .catch(() => applyLanguage(currentLang));
-
-    function openRankingModal() {
-      syncMyRankingEntry();
-      document.getElementById("username-input").value = currentUser;
-      document.getElementById("user-form-msg").textContent = "";
-      renderRankingList();
-      document.getElementById("ranking-modal").classList.add("open");
-    }
-
-    document.getElementById("open-user-chip").addEventListener("click", openRankingModal);
-    document.getElementById("open-ranking-btn").addEventListener("click", openRankingModal);
-    document.getElementById("close-ranking-modal").addEventListener("click", () => {
-      document.getElementById("ranking-modal").classList.remove("open");
-    });
-
-    document.getElementById("lang-ja").addEventListener("click", () => applyLanguage("ja"));
-    document.getElementById("lang-en").addEventListener("click", () => applyLanguage("en"));
-
-    document.getElementById("zoom-slider").addEventListener("input", (e) => {
-      svg.transition().duration(100).call(zoom.scaleTo, Number(e.target.value));
-    });
-
-    document.getElementById("reset-view-btn").addEventListener("click", () => {
-      svg.transition().duration(300).call(zoom.transform, d3.zoomIdentity);
-    });
-
-    document.getElementById("toggle-legend-btn").addEventListener("click", () => {
-      const box = document.getElementById("legend-box");
-      box.style.display = box.style.display === "none" ? "block" : "none";
-    });
-
-    document.getElementById("open-edit-btn").addEventListener("click", () => {
-      renderCountryList();
-      document.getElementById("edit-modal").classList.add("open");
-    });
-
-    document.getElementById("close-edit-modal").addEventListener("click", () => {
-      document.getElementById("edit-modal").classList.remove("open");
-    });
-
-    document.getElementById("close-level-modal").addEventListener("click", () => {
-      document.getElementById("level-modal").classList.remove("open");
-    });
-
+    document.getElementById("open-edit-btn").addEventListener("click", () => { renderCountryList(); openModal("edit-modal"); });
     document.getElementById("search-input").addEventListener("input", renderCountryList);
     document.getElementById("visited-only").addEventListener("change", renderCountryList);
     document.getElementById("wish-only").addEventListener("change", renderCountryList);
 
-    document.getElementById("share-btn").addEventListener("click", async () => {
-      const t = I18N[currentLang];
-      const { total, visited, wish, rankName } = updateTotalScore();
-      const text = t.shareText(total, visited, wish, currentUser, rankName);
-      try {
-        await navigator.clipboard.writeText(text);
-        showToast(t.copied);
-      } catch {
-        showToast(text);
-      }
+    document.getElementById("close-level-modal").addEventListener("click", () => closeModal("level-modal"));
+    document.getElementById("close-edit-modal").addEventListener("click", () => closeModal("edit-modal"));
+    document.getElementById("close-ranking-modal").addEventListener("click", () => closeModal("ranking-modal"));
+    document.getElementById("close-inspire-modal").addEventListener("click", () => closeModal("inspire-modal"));
+
+    // データのバックアップ（JSONダウンロード）
+    document.getElementById("export-data-btn").addEventListener("click", () => {
+      const payload = {
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        currentLang,
+        currentUser,
+        scores,
+        rankingData
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `world-travel-score-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(currentLang === "ja" ? "バックアップを保存しました！" : "Backup saved!");
     });
+
+    // データの復元（JSON読み込み）
+    const importFileInput = document.getElementById("import-file-input");
+    document.getElementById("import-data-btn").addEventListener("click", () => {
+      importFileInput.value = "";
+      importFileInput.click();
+    });
+
+    importFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(String(reader.result || "{}"));
+          if (!data || typeof data !== "object" || !data.scores) {
+            throw new Error("Invalid format");
+          }
+          scores = data.scores;
+          if (typeof data.currentUser === "string") {
+            currentUser = data.currentUser;
+            localStorage.setItem(USER_KEY, currentUser);
+          }
+          if (Array.isArray(data.rankingData)) {
+            rankingData = data.rankingData;
+            localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
+          }
+          if (data.currentLang === "ja" || data.currentLang === "en") {
+            currentLang = data.currentLang;
+            localStorage.setItem(LANG_KEY, currentLang);
+          }
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(scores));
+          syncCurrentUserRanking();
+          paintMap();
+          applyI18n();
+          document.getElementById("username-input").value = currentUser;
+          showToast(currentLang === "ja" ? "データを復元しました！" : "Data restored!");
+        } catch {
+          showToast(currentLang === "ja" ? "バックアップの読み込みに失敗しました" : "Failed to restore backup");
+        }
+      };
+      reader.readAsText(file);
+    });
+
+    ["level-modal", "edit-modal", "ranking-modal", "inspire-modal"].forEach((id) => {
+      document.getElementById(id).addEventListener("click", (e) => { if (e.target.id === id) closeModal(id); });
+    });
+
+    async function initMap() {
+      try {
+        const res = await fetch("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json");
+        const world = await res.json();
+        const features = topojson.feature(world, world.objects.countries).features;
+
+        const countryPlaces = features.map((f, idx) => {
+          const id = String(f.id || `c-${idx}`).padStart(3, "0");
+          f.id = id;
+          const enName = (f.properties && f.properties.name) || `Country ${id}`;
+          return { id, type: "country", ja: JP_NAMES[id] || enName, en: enName, feature: f };
+        });
+
+        const regionPlaces = EXTRA_REGIONS.map((r) => ({ id: r.id, type: "region", ja: r.ja, en: r.en, coords: r.coords }));
+        places = [...countryPlaces, ...regionPlaces];
+        placeMap = new Map(places.map((p) => [p.id, p]));
+
+        gCountries.selectAll("path.country")
+          .data(countryPlaces)
+          .enter()
+          .append("path")
+          .attr("class", "country")
+          .attr("d", (d) => pathGen(d.feature))
+          .on("click", (event, d) => { event.stopPropagation(); openLevelModal(d.id); });
+
+        gPins.selectAll("circle.pin")
+          .data(regionPlaces)
+          .enter()
+          .append("circle")
+          .attr("class", "pin")
+          .attr("r", 4.5)
+          .attr("cx", (d) => projection(d.coords)[0])
+          .attr("cy", (d) => projection(d.coords)[1])
+          .on("click", (event, d) => { event.stopPropagation(); openLevelModal(d.id); });
+
+        paintMap();
+        syncCurrentUserRanking();
+        applyI18n();
+      } catch (err) {
+        console.error("Map load failed:", err);
+        showToast(currentLang === "ja" ? "地図データの読み込みに失敗しました" : "Failed to load map data");
+      }
+    }
+
+    applyI18n();
+    initMap();
   </script>
 </body>
 </html>
