@@ -853,6 +853,62 @@
       justify-content: space-between;
       gap: 6px;
     }
+
+    .affiliate-card {
+      background: var(--surface);
+      border: 1.5px solid var(--line);
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    }
+
+    .affiliate-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--muted);
+    }
+
+    .affiliate-links {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    .affiliate-link-btn {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      text-decoration: none;
+      background: #FFF1F2;
+      color: #9F1239;
+      border: 1.5px solid #FDA4AF;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 13px;
+      font-weight: 800;
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .affiliate-link-btn:hover {
+      background: #FFE4E6;
+      transform: translateY(-1px);
+    }
+
+    .affiliate-badge {
+      font-size: 10px;
+      background: #E11D48;
+      color: #FFFFFF;
+      padding: 2px 7px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
   </style>
 </head>
 <body>
@@ -964,6 +1020,37 @@
     </section>
 
     <button class="primary-btn" id="open-edit-btn">WorldTravelLogを編集</button>
+
+    <section class="affiliate-card" aria-label="Rakuten Affiliate Links">
+      <div class="affiliate-header">
+        <span id="txt-aff-title">🛍️ 旅の準備・おすすめ（PR）</span>
+        <span id="txt-aff-pr">アフィリエイト</span>
+      </div>
+      <div class="affiliate-links">
+        <a
+          class="affiliate-link-btn"
+          id="rakuten-link-1"
+          href="https://hb.afl.rakuten.co.jp/hsc/5bbbebd2.584e090d.27feeb82.10a0033a/?link_type=hybrid_url&ut=eyJwYWdlIjoic2hvcCIsInR5cGUiOiJoeWJyaWRfdXJsIiwiY29sIjoxLCJjYXQiOiIxIiwiYmFuIjoyNzYyNDgyLCJhbXAiOmZhbHNlfQ%3D%3D"
+          target="_blank"
+          rel="noopener noreferrer sponsored"
+        >
+          <span id="txt-aff-1">楽天で旅行アイテムを探す ①</span>
+          <span class="affiliate-badge">PR</span>
+        </a>
+        <!-- ②のURLが決まったら、下の href を差し替えて表示してください（style="display:none;" を外す） -->
+        <a
+          class="affiliate-link-btn"
+          id="rakuten-link-2"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer sponsored"
+          style="display:none;"
+        >
+          <span id="txt-aff-2">楽天で旅行アイテムを探す ②</span>
+          <span class="affiliate-badge">PR</span>
+        </a>
+      </div>
+    </section>
   </div>
 
   <div class="modal-backdrop" id="level-modal">
@@ -1274,6 +1361,10 @@
         searchPlaceholder: "国・地域名で検索...",
         visitedOnly: "訪問済みのみ",
         wishOnly: "WISHのみ",
+        affTitle: "🛍️ 旅の準備・おすすめ（PR）",
+        affBadge: "PR",
+        affLink1: "楽天で旅行アイテムを探す ①",
+        affLink2: "楽天で旅行アイテムを探す ②",
         unit: "点",
         visitedCount: (n) => `${n} 国・地域`,
         wishPill: (n) => `WISH ${n}`,
@@ -1324,6 +1415,10 @@
         searchPlaceholder: "Search country or region...",
         visitedOnly: "Visited only",
         wishOnly: "WISH only",
+        affTitle: "🛍️ Travel Picks (PR)",
+        affBadge: "PR",
+        affLink1: "Shop Travel Gear on Rakuten ①",
+        affLink2: "Shop Travel Gear on Rakuten ②",
         unit: " pts",
         visitedCount: (n) => `${n} places`,
         wishPill: (n) => `WISH ${n}`,
@@ -1562,6 +1657,12 @@
       document.getElementById("search-input").placeholder = t.searchPlaceholder;
       document.getElementById("txt-visited-only").textContent = t.visitedOnly;
       document.getElementById("txt-wish-only").textContent = t.wishOnly;
+      document.getElementById("txt-aff-title").textContent = t.affTitle;
+      document.getElementById("txt-aff-1").textContent = t.affLink1;
+      document.getElementById("txt-aff-2").textContent = t.affLink2;
+      document.querySelectorAll(".affiliate-badge").forEach((el) => {
+        el.textContent = t.affBadge;
+      });
       document.getElementById("total-score-unit").textContent = t.unit;
       document.getElementById("mascot-hint").textContent = currentLang === "ja" ? "タップで次へ" : "Tap for next";
 
