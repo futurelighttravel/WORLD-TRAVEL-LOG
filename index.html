@@ -930,6 +930,7 @@
         <button type="submit" id="txt-register-btn">登録</button>
       </form>
       <div class="form-msg" id="user-form-msg"></div>
+      <div class="note-box" id="cloud-status-box">☁️ ランキング同期状態を確認中...</div>
       <div class="ranking-list" id="ranking-list"></div>
       <div class="note-box" id="txt-rank-note"></div>
       <div class="modal-actions" style="border-top:1px solid var(--line); padding-top:10px;">
@@ -964,10 +965,44 @@
     import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
     import { getFirestore, doc, setDoc, onSnapshot, collection } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    window.__FIREBASE_CONFIG__ = {
+      apiKey: "AIzaSyAcraGIEd6g5Q2wXOjysRGM7eQVA2b64Q8",
+      authDomain: "world-travel-score.firebaseapp.com",
+      projectId: "world-travel-score",
+      storageBucket: "world-travel-score.firebasestorage.app",
+      messagingSenderId: "3880666335",
+      appId: "1:3880666335:web:88e9fe1c56c018f6f6156a"
+    };
+
     window.__cloudReady = false;
     window.__cloudUser = null;
     window.__cloudDb = null;
-    window.__cloudAppId = typeof __app_id !== "undefined" ? __app_id : "default-app-id";
+    window.__cloudAppId = typeof __app_id !== "undefined" ? __app_id : "world-travel-score";
+
+    function resolveFirebaseConfig() {
+      if (typeof __firebase_config !== "undefined" && __firebase_config) {
+        try {
+          return typeof __firebase_config === "string" ? JSON.parse(__firebase_config) : __firebase_config;
+        } catch {}
+      }
+      if (window.__FIREBASE_CONFIG__ && window.__FIREBASE_CONFIG__.apiKey) {
+        return window.__FIREBASE_CONFIG__;
+      }
+      try {
+        const saved = localStorage.getItem("world_travel_firebase_config");
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+        }
+      } catch {}
+      return null;
+    }
+
+    function setCloudStatus(text, isReady = false) {
+      window.__cloudReady = isReady;
+      const el = document.getElementById("cloud-status-box");
+      if (el) el.textContent = text;
+    }
 
     window.saveProfileToCloud = async function (payload) {
       if (!window.__cloudReady || !window.__cloudUser || !window.__cloudDb) return;
@@ -990,8 +1025,12 @@
 
     (async () => {
       try {
-        if (typeof __firebase_config === "undefined") return;
-        const firebaseConfig = JSON.parse(__firebase_config);
+        const firebaseConfig = resolveFirebaseConfig();
+        if (!firebaseConfig) {
+          setCloudStatus("📱 現在は端末内ランキングのみ表示中（GitHub Pagesで他人と競うにはFirebase設定が必要です）", false);
+          return;
+        }
+        setCloudStatus("☁️ 共有ランキングに接続中...", false);
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
@@ -1003,11 +1042,14 @@
         }
 
         const user = auth.currentUser;
-        if (!user) return;
+        if (!user) {
+          setCloudStatus("⚠️ 認証に失敗したため端末内ランキングを表示中", false);
+          return;
+        }
 
         window.__cloudUser = user;
         window.__cloudDb = db;
-        window.__cloudReady = true;
+        setCloudStatus("☁️ リアルタイム共有ランキング接続中（全ユーザーと順位比較可能）", true);
 
         const rankingsRef = collection(db, "artifacts", window.__cloudAppId, "public", "data", "travel_rankings");
         onSnapshot(
@@ -1034,10 +1076,12 @@
           },
           (err) => {
             console.error("Ranking listener error:", err);
+            setCloudStatus("⚠️ 共有ランキングの読み込みエラー（Firestoreのルールを確認してください）", false);
           }
         );
       } catch (err) {
         console.error("Cloud init failed:", err);
+        setCloudStatus("⚠️ 共有ランキングの初期化に失敗しました", false);
       }
     })();
   </script>
@@ -1730,7 +1774,6 @@
     document.getElementById("close-ranking-modal").addEventListener("click", () => closeModal("ranking-modal"));
     document.getElementById("close-inspire-modal").addEventListener("click", () => closeModal("inspire-modal"));
 
-    // データのバックアップ（JSONダウンロード）
     document.getElementById("export-data-btn").addEventListener("click", () => {
       const payload = {
         version: 1,
@@ -1752,7 +1795,6 @@
       showToast(currentLang === "ja" ? "バックアップを保存しました！" : "Backup saved!");
     });
 
-    // データの復元（JSON読み込み）
     const importFileInput = document.getElementById("import-file-input");
     document.getElementById("import-data-btn").addEventListener("click", () => {
       importFileInput.value = "";
