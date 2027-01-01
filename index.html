@@ -909,6 +909,96 @@
       border-radius: 999px;
       flex-shrink: 0;
     }
+
+    .wish-showcase {
+      background: #ffffff;
+      border-radius: 16px;
+      padding: 14px;
+      margin: 0;
+      box-shadow: 0 4px 12px rgba(15, 35, 80, 0.08);
+      border: 1px solid #e6ebf2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wish-showcase-title {
+      margin: 0 0 10px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #162b50;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .wish-showcase-count {
+      font-size: 11px;
+      font-weight: 700;
+      color: #5c6b82;
+      background: #f1f5fb;
+      padding: 3px 8px;
+      border-radius: 999px;
+    }
+    .wish-scroll {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      scroll-snap-type: x mandatory;
+    }
+    .wish-card {
+      position: relative;
+      flex: 0 0 172px;
+      height: 124px;
+      border-radius: 12px;
+      overflow: hidden;
+      scroll-snap-align: start;
+      background: linear-gradient(135deg, #1b365d, #3b6ea5);
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+      cursor: pointer;
+    }
+    .wish-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .wish-card-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(9, 20, 42, 0.9) 0%, rgba(9, 20, 42, 0.15) 60%, transparent 100%);
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 9px;
+      color: #fff;
+    }
+    .wish-badge {
+      position: absolute;
+      top: 7px;
+      right: 7px;
+      background: #f5b301;
+      color: #162b50;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+    }
+    .wish-name {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.25;
+    }
+    .wish-meta {
+      font-size: 10.5px;
+      opacity: 0.95;
+      margin-top: 3px;
+    }
+    .wish-empty {
+      font-size: 12px;
+      color: #5c6b82;
+      padding: 12px;
+      text-align: center;
+      background: #f7f9fc;
+      border-radius: 10px;
+    }
   </style>
 </head>
 <body>
@@ -1037,7 +1127,6 @@
           <span id="txt-aff-1">楽天で旅行アイテムを探す ①</span>
           <span class="affiliate-badge">PR</span>
         </a>
-        <!-- ②のURLが決まったら、下の href を差し替えて表示してください（style="display:none;" を外す） -->
         <a
           class="affiliate-link-btn"
           id="rakuten-link-2"
@@ -1598,6 +1687,46 @@
       }
     }
 
+    function getPlaceCoords(place) {
+      if (Array.isArray(place.coords) && place.coords.length === 2) {
+        return { lng: place.coords[0], lat: place.coords[1] };
+      }
+      if (place.feature) {
+        const c = d3.geoCentroid(place.feature);
+        if (Array.isArray(c) && c.length === 2 && !Number.isNaN(c[0]) && !Number.isNaN(c[1])) {
+          return { lng: c[0], lat: c[1] };
+        }
+      }
+      return {};
+    }
+
+    function refreshWishShowcase() {
+      if (typeof window.renderWishShowcase !== "function" || !places.length) return;
+      const wishList = Object.entries(scores)
+        .filter(([, lv]) => Number(lv) === 1)
+        .map(([id]) => {
+          const place = placeMap.get(id);
+          if (!place) return null;
+          const { lat, lng } = getPlaceCoords(place);
+          return {
+            code: id,
+            name: getPlaceName(place),
+            enName: place.en,
+            lat,
+            lng
+          };
+        })
+        .filter(Boolean);
+
+      window.renderWishShowcase(wishList, (id) => {
+        const place = placeMap.get(id);
+        if (place) {
+          zoomToPlace(place);
+          openLevelModal(id);
+        }
+      });
+    }
+
     window.onCloudRankingsUpdate = function (cloudList, myCloudDoc) {
       rankingData = cloudList;
       localStorage.setItem(RANKING_KEY, JSON.stringify(rankingData));
@@ -1618,6 +1747,7 @@
         }
       }
       applyI18n();
+      refreshWishShowcase();
     };
 
     function renderLegend() {
@@ -1670,7 +1800,10 @@
       renderMascotGreeting();
       updateScoreBoard();
       renderRankingList();
-      if (selectedPlaceId) openLevelModal(selectedPlaceId);
+      refreshWishShowcase();
+      if (selectedPlaceId && document.getElementById("level-modal").classList.contains("open")) {
+        openLevelModal(selectedPlaceId);
+      }
       if (document.getElementById("edit-modal").classList.contains("open")) renderCountryList();
       if (currentInspirePlace) renderInspireCard();
     }
@@ -1760,6 +1893,7 @@
           paintMap();
           updateScoreBoard();
           renderRankingList();
+          refreshWishShowcase();
           closeModal("level-modal");
           if (document.getElementById("edit-modal").classList.contains("open")) renderCountryList();
         });
@@ -1962,6 +2096,7 @@
       paintMap();
       updateScoreBoard();
       renderRankingList();
+      refreshWishShowcase();
       closeModal("inspire-modal");
       zoomToPlace(currentInspirePlace);
       showToast(I18N[currentLang].wishAdded);
@@ -2031,6 +2166,7 @@
           syncCurrentUserRanking();
           paintMap();
           applyI18n();
+          refreshWishShowcase();
           document.getElementById("username-input").value = currentUser;
           showToast(currentLang === "ja" ? "データを復元しました！" : "Data restored!");
         } catch {
@@ -2080,22 +2216,9 @@
           .on("click", (event, d) => { event.stopPropagation(); openLevelModal(d.id); });
 
         paintMap();
-　　　　　if (window.renderWishShowcase) {
- 　　　　 const sourceMap = window.userLevels || window.stamps || window.levels || window.state?.levels || {};
- 　　　　 const nameMap = window.countryNames || window.COUNTRY_NAMES || {};
-  　　　　const wishList = Object.entries(sourceMap)
-    　　　.filter(([, lv]) => Number(lv) === 1 || lv === 'wish')
-    　　　 .map(([code]) => ({
-      　　code,
-     　　 name: nameMap[code] || code
-   　　　 }));
-　　　　  window.renderWishShowcase(wishList, (code) => {
-   　　　 if (typeof openLevelModal === 'function') openLevelModal(code);
- 　　　　 });
- 　　　}
-　　　　syncCurrentUserRanking();
         syncCurrentUserRanking();
         applyI18n();
+        refreshWishShowcase();
       } catch (err) {
         console.error("Map load failed:", err);
         showToast(currentLang === "ja" ? "地図データの読み込みに失敗しました" : "Failed to load map data");
@@ -2105,268 +2228,161 @@
     applyI18n();
     initMap();
   </script>
-<style>
-  .wish-showcase {
-    background: #ffffff;
-    border-radius: 16px;
-    padding: 14px;
-    margin: 12px 0;
-    box-shadow: 0 4px 12px rgba(15, 35, 80, 0.08);
-    border: 1px solid #e6ebf2;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  }
-  .wish-showcase-title {
-    margin: 0 0 10px;
-    font-size: 15px;
-    font-weight: 800;
-    color: #162b50;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .wish-showcase-count {
-    font-size: 11px;
-    font-weight: 700;
-    color: #5c6b82;
-    background: #f1f5fb;
-    padding: 3px 8px;
-    border-radius: 999px;
-  }
-  .wish-scroll {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    padding-bottom: 6px;
-    scroll-snap-type: x mandatory;
-  }
-  .wish-card {
-    position: relative;
-    flex: 0 0 172px;
-    height: 124px;
-    border-radius: 12px;
-    overflow: hidden;
-    scroll-snap-align: start;
-    background: linear-gradient(135deg, #1b365d, #3b6ea5);
-    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
-    cursor: pointer;
-  }
-  .wish-card img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    display: block;
-  }
-  .wish-card-overlay {
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(to top, rgba(9, 20, 42, 0.9) 0%, rgba(9, 20, 42, 0.15) 60%, transparent 100%);
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-end;
-    padding: 9px;
-    color: #fff;
-  }
-  .wish-badge {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    background: #f5b301;
-    color: #162b50;
-    font-size: 10px;
-    font-weight: 800;
-    padding: 2px 7px;
-    border-radius: 999px;
-  }
-  .wish-name {
-    font-size: 13px;
-    font-weight: 800;
-    line-height: 1.25;
-  }
-  .wish-meta {
-    font-size: 10.5px;
-    opacity: 0.95;
-    margin-top: 3px;
-  }
-  .wish-empty {
-    font-size: 12px;
-    color: #5c6b82;
-    padding: 12px;
-    text-align: center;
-    background: #f7f9fc;
-    border-radius: 10px;
-  }
-</style>
 
-<script>
-(() => {
-  // 日本（羽田/関空の中間付近）の座標
-  const ORIGIN_JP = { lat: 35.3, lng: 138.0 };
+  <script>
+    (() => {
+      const ORIGIN_JP = { lat: 35.3, lng: 138.0 };
 
-  // 主要国の上書きデータ（未登録の国は緯度経度・地域から自動計算）
-  const COUNTRY_OVERRIDES = {
-    KR: { name: '韓国', query: 'Seoul', hours: 2.5, budgetMan: 3.5 },
-    TW: { name: '台湾', query: 'Taipei', hours: 3.5, budgetMan: 4 },
-    CN: { name: '中国', query: 'Shanghai', hours: 3.5, budgetMan: 4.5 },
-    TH: { name: 'タイ', query: 'Bangkok', hours: 6.5, budgetMan: 5 },
-    SG: { name: 'シンガポール', query: 'Singapore', hours: 7, budgetMan: 7 },
-    US: { name: 'アメリカ', query: 'Honolulu', hours: 7.5, budgetMan: 10 },
-    IT: { name: 'イタリア', query: 'Rome', hours: 14.5, budgetMan: 13 },
-    FR: { name: 'フランス', query: 'Paris', hours: 14, budgetMan: 13 },
-    GB: { name: 'イギリス', query: 'London', hours: 14, budgetMan: 14 },
-    AU: { name: 'オーストラリア', query: 'Sydney', hours: 9.5, budgetMan: 10 }
-  };
-
-  const photoCache = new Map();
-
-  function calcDistanceKm(a, b) {
-    const R = 6371;
-    const toRad = d => (d * Math.PI) / 180;
-    const dLat = toRad(b.lat - a.lat);
-    const dLng = toRad(b.lng - a.lng);
-    const s =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
-    return 2 * R * Math.asin(Math.sqrt(s));
-  }
-
-  function estimateFlightAndBudget(code, coords) {
-    const override = COUNTRY_OVERRIDES[code];
-    if (override) {
-      return {
-        hoursText: `約${override.hours}時間`,
-        budgetText: `${override.budgetMan}万円〜`
+      const COUNTRY_OVERRIDES = {
+        "410": { query: "Seoul", hours: 2.5, budgetMan: 3.5 },
+        "158": { query: "Taipei", hours: 3.5, budgetMan: 4 },
+        "156": { query: "Shanghai", hours: 3.5, budgetMan: 4.5 },
+        "764": { query: "Bangkok", hours: 6.5, budgetMan: 5 },
+        "702": { query: "Singapore", hours: 7, budgetMan: 7 },
+        "840": { query: "New York City", hours: 14, budgetMan: 14 },
+        "380": { query: "Rome", hours: 14.5, budgetMan: 13 },
+        "250": { query: "Paris", hours: 14, budgetMan: 13 },
+        "826": { query: "London", hours: 14, budgetMan: 14 },
+        "036": { query: "Sydney", hours: 9.5, budgetMan: 10 },
+        "r-guam": { query: "Guam", hours: 4, budgetMan: 5 },
+        "r-saipan": { query: "Saipan", hours: 4, budgetMan: 5.5 },
+        "r-hawaii": { query: "Honolulu", hours: 7.5, budgetMan: 10 }
       };
-    }
 
-    if (coords && typeof coords.lat === 'number' && typeof coords.lng === 'number') {
-      const km = calcDistanceKm(ORIGIN_JP, coords);
-      // 直行便換算＋離着陸・経由補正のざっくり目安
-      const rawHours = km / 780 + (km > 5000 ? 2.5 : 0.8);
-      const roundedHours = Math.max(1.5, Math.round(rawHours * 2) / 2);
+      const photoCache = new Map();
 
-      let budgetMan = 5;
-      if (km < 2500) budgetMan = 4;
-      else if (km < 5500) budgetMan = 7;
-      else if (km < 9500) budgetMan = 12;
-      else budgetMan = 18;
-
-      return {
-        hoursText: `約${roundedHours}時間`,
-        budgetText: `${budgetMan}万円〜`
-      };
-    }
-
-    return { hoursText: 'フライト目安算出中', budgetText: '8万円〜' };
-  }
-
-  async function fetchCountryPhoto(code, label) {
-    const cacheKey = `${code}:${label}`;
-    if (photoCache.has(cacheKey)) return photoCache.get(cacheKey);
-
-    const searchTerm = (COUNTRY_OVERRIDES[code]?.query) || label || code;
-    const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=500&titles=${encodeURIComponent(searchTerm)}`;
-
-    try {
-      const res = await fetch(url);
-      const data = await res.json();
-      const pages = data?.query?.pages || {};
-      const firstPage = Object.values(pages)[0];
-      const thumb = firstPage?.thumbnail?.source || '';
-      photoCache.set(cacheKey, thumb);
-      return thumb;
-    } catch (_) {
-      photoCache.set(cacheKey, '');
-      return '';
-    }
-  }
-
-  function ensureContainer() {
-    let el = document.getElementById('wish-showcase');
-    if (el) return el;
-
-    el = document.createElement('section');
-    el.id = 'wish-showcase';
-    el.className = 'wish-showcase';
-
-    const searchInput = document.querySelector('input[placeholder*="検索"], input[placeholder*="グアム"]');
-    const anchor = searchInput ? (searchInput.closest('div, form') || searchInput) : null;
-    if (anchor) {
-      anchor.insertAdjacentElement('afterend', el);
-    } else {
-      document.body.appendChild(el);
-    }
-    return el;
-  }
-
-  /**
-   * WISH（レベル1）になっている国一覧を渡して描画
-   * @param {Array<{code:string, name:string, lat?:number, lng?:number}>} wishCountries
-   * @param {Function} onSelectCountry - カードタップ時の遷移処理（任意）
-   */
-  async function renderWishShowcase(wishCountries = [], onSelectCountry) {
-    const container = ensureContainer();
-
-    if (!wishCountries.length) {
-      container.innerHTML = `
-        <h3 class="wish-showcase-title">
-          <span>💛 WISHリストの旅先</span>
-          <span class="wish-showcase-count">0カ国</span>
-        </h3>
-        <div class="wish-empty">地図や検索から「WISH（行きたい）」を選ぶと、写真・飛行時間・予算目安がここに並びます。</div>
-      `;
-      return;
-    }
-
-    container.innerHTML = `
-      <h3 class="wish-showcase-title">
-        <span>💛 WISHリストの旅先</span>
-        <span class="wish-showcase-count">${wishCountries.length}カ国</span>
-      </h3>
-      <div class="wish-scroll" id="wish-scroll"></div>
-    `;
-
-    const scrollEl = document.getElementById('wish-scroll');
-
-    for (const country of wishCountries) {
-      const { hoursText, budgetText } = estimateFlightAndBudget(country.code, country);
-      const card = document.createElement('div');
-      card.className = 'wish-card';
-      card.innerHTML = `
-        <span class="wish-badge">WISH</span>
-        <div class="wish-card-overlay">
-          <div class="wish-name">${country.name}</div>
-          <div class="wish-meta">✈️ ${hoursText} / ${budgetText}</div>
-        </div>
-      `;
-
-      if (typeof onSelectCountry === 'function') {
-        card.addEventListener('click', () => onSelectCountry(country.code));
+      function calcDistanceKm(a, b) {
+        const R = 6371;
+        const toRad = (d) => (d * Math.PI) / 180;
+        const dLat = toRad(b.lat - a.lat);
+        const dLng = toRad(b.lng - a.lng);
+        const s =
+          Math.sin(dLat / 2) ** 2 +
+          Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+        return 2 * R * Math.asin(Math.sqrt(s));
       }
-      scrollEl.appendChild(card);
 
-      // 非同期で代表写真を差し込み
-      fetchCountryPhoto(country.code, country.name).then((imgUrl) => {
-        if (!imgUrl) return;
-        const img = document.createElement('img');
-        img.src = imgUrl;
-        img.alt = country.name;
-        img.loading = 'lazy';
-        card.prepend(img);
-      });
-    }
-  }
+      function estimateFlightAndBudget(country) {
+        const override = COUNTRY_OVERRIDES[country.code];
+        if (override) {
+          return {
+            hoursText: `約${override.hours}時間`,
+            budgetText: `${override.budgetMan}万円〜`
+          };
+        }
 
-  window.renderWishShowcase = renderWishShowcase;
+        if (typeof country.lat === "number" && typeof country.lng === "number") {
+          const km = calcDistanceKm(ORIGIN_JP, country);
+          const rawHours = km / 780 + (km > 5000 ? 2.5 : 0.8);
+          const roundedHours = Math.max(1.5, Math.round(rawHours * 2) / 2);
 
-  // 既存アプリから WISH 配列を自動検出できれば初回描画
-  document.addEventListener('DOMContentLoaded', () => {
-    if (Array.isArray(window.WISH_COUNTRIES)) {
-      renderWishShowcase(window.WISH_COUNTRIES);
-    } else {
-      renderWishShowcase([]);
-    }
-  });
-})();
-</script>
+          let budgetMan = 5;
+          if (km < 2500) budgetMan = 4;
+          else if (km < 5500) budgetMan = 7;
+          else if (km < 9500) budgetMan = 12;
+          else budgetMan = 18;
+
+          return {
+            hoursText: `約${roundedHours}時間`,
+            budgetText: `${budgetMan}万円〜`
+          };
+        }
+
+        return { hoursText: "フライト目安算出中", budgetText: "8万円〜" };
+      }
+
+      async function fetchCountryPhoto(country) {
+        const searchTerm = COUNTRY_OVERRIDES[country.code]?.query || country.enName || country.name || country.code;
+        const cacheKey = `${country.code}:${searchTerm}`;
+        if (photoCache.has(cacheKey)) return photoCache.get(cacheKey);
+
+        const url = `https://en.wikipedia.org/w/api.php?action=query&format=json&origin=*&prop=pageimages&piprop=thumbnail&pithumbsize=500&titles=${encodeURIComponent(searchTerm)}`;
+
+        try {
+          const res = await fetch(url);
+          const data = await res.json();
+          const pages = data?.query?.pages || {};
+          const firstPage = Object.values(pages)[0];
+          const thumb = firstPage?.thumbnail?.source || "";
+          photoCache.set(cacheKey, thumb);
+          return thumb;
+        } catch (_) {
+          photoCache.set(cacheKey, "");
+          return "";
+        }
+      }
+
+      function ensureContainer() {
+        let el = document.getElementById("wish-showcase");
+        if (el) return el;
+
+        el = document.createElement("section");
+        el.id = "wish-showcase";
+        el.className = "wish-showcase";
+
+        const searchWrap = document.querySelector(".quick-search-wrap");
+        if (searchWrap) {
+          searchWrap.insertAdjacentElement("afterend", el);
+        } else {
+          document.body.appendChild(el);
+        }
+        return el;
+      }
+
+      async function renderWishShowcase(wishCountries = [], onSelectCountry) {
+        const container = ensureContainer();
+
+        if (!wishCountries.length) {
+          container.innerHTML = `
+            <h3 class="wish-showcase-title">
+              <span>💛 WISHリストの旅先</span>
+              <span class="wish-showcase-count">0カ国</span>
+            </h3>
+            <div class="wish-empty">地図や検索から「WISH（行きたい）」を選ぶと、写真・飛行時間・予算目安がここに並びます。</div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <h3 class="wish-showcase-title">
+            <span>💛 WISHリストの旅先</span>
+            <span class="wish-showcase-count">${wishCountries.length}カ国</span>
+          </h3>
+          <div class="wish-scroll" id="wish-scroll"></div>
+        `;
+
+        const scrollEl = document.getElementById("wish-scroll");
+
+        for (const country of wishCountries) {
+          const { hoursText, budgetText } = estimateFlightAndBudget(country);
+          const card = document.createElement("div");
+          card.className = "wish-card";
+          card.innerHTML = `
+            <span class="wish-badge">WISH</span>
+            <div class="wish-card-overlay">
+              <div class="wish-name">${escapeHtml(country.name)}</div>
+              <div class="wish-meta">✈️ ${hoursText} / ${budgetText}</div>
+            </div>
+          `;
+
+          if (typeof onSelectCountry === "function") {
+            card.addEventListener("click", () => onSelectCountry(country.code));
+          }
+          scrollEl.appendChild(card);
+
+          fetchCountryPhoto(country).then((imgUrl) => {
+            if (!imgUrl) return;
+            const img = document.createElement("img");
+            img.src = imgUrl;
+            img.alt = country.name;
+            img.loading = "lazy";
+            card.prepend(img);
+          });
+        }
+      }
+
+      window.renderWishShowcase = renderWishShowcase;
+    })();
+  </script>
 </body>
 </html>
