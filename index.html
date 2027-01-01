@@ -2091,5 +2091,393 @@
     applyI18n();
     initMap();
   </script>
-</body>
+</body><!-- ▼▼ ここから </body> の直前にそのままコピペ ▼▼ -->
+<style>
+  .recommend-card {
+    background: #ffffff;
+    border-radius: 16px;
+    padding: 14px;
+    margin: 12px 0;
+    box-shadow: 0 4px 12px rgba(15, 35, 80, 0.08);
+    border: 1px solid #e6ebf2;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  .recommend-header { margin-bottom: 10px; }
+  .recommend-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 800;
+    color: #162b50;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-new {
+    background: #e63946;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.04em;
+  }
+  .recommend-subtitle {
+    margin: 4px 0 0;
+    font-size: 11.5px;
+    color: #5c6b82;
+  }
+  .recommend-scroll {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+  }
+  .recommend-scroll::-webkit-scrollbar { height: 4px; }
+  .recommend-scroll::-webkit-scrollbar-thumb {
+    background: #d0d8e6;
+    border-radius: 999px;
+  }
+  .rec-item {
+    position: relative;
+    flex: 0 0 158px;
+    height: 118px;
+    border-radius: 12px;
+    overflow: hidden;
+    scroll-snap-align: start;
+    background: linear-gradient(135deg, #1b365d, #3b6ea5);
+    box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12);
+    cursor: pointer;
+  }
+  .rec-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .rec-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to top, rgba(10, 22, 46, 0.88) 0%, rgba(10, 22, 46, 0.15) 60%, transparent 100%);
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    padding: 8px;
+    color: #fff;
+  }
+  .rec-wish-btn {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    border: none;
+    border-radius: 999px;
+    padding: 4px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+    background: rgba(255, 255, 255, 0.92);
+    color: #162b50;
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+  .rec-wish-btn.is-wished {
+    background: #f5b301;
+    color: #162b50;
+  }
+  .rec-wish-btn:active { transform: scale(0.92); }
+  .rec-country {
+    font-size: 12.5px;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+  .rec-meta {
+    font-size: 10px;
+    opacity: 0.92;
+    margin-top: 2px;
+  }
+  .rec-reason {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 9.5px;
+    background: rgba(255, 255, 255, 0.2);
+    padding: 1px 6px;
+    border-radius: 4px;
+    width: fit-content;
+  }
+  .recommend-challenge {
+    margin-top: 10px;
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: #f4f7fc;
+    border: 1px solid #e1e8f5;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+    color: #162b50;
+    font-weight: 700;
+  }
+  .recommend-challenge small {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 500;
+    color: #5c6b82;
+    margin-top: 2px;
+  }
+</style>
+
+<script>
+(() => {
+  const RECOMMEND_DESTINATIONS = [
+    {
+      code: 'KR',
+      name: 'ソウル（韓国）',
+      flag: '🇰🇷',
+      area: 'east_asia',
+      level: 1,
+      flightFromJP: '約2.5時間',
+      budget: '約3.5万〜',
+      tag: '初海外に人気',
+      image: 'https://images.unsplash.com/photo-1538485399081-7191377e8241?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'TW',
+      name: '台北（台湾）',
+      flag: '🇹🇼',
+      area: 'east_asia',
+      level: 1,
+      flightFromJP: '約3.5時間',
+      budget: '約4万〜',
+      tag: 'グルメ＆親日',
+      image: 'https://images.unsplash.com/photo-1470004914212-05527e49370b?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'CN',
+      name: '上海（中国）',
+      flag: '🇨🇳',
+      area: 'east_asia',
+      level: 1,
+      flightFromJP: '約3時間',
+      budget: '約4.5万〜',
+      tag: '週末で行ける',
+      image: 'https://images.unsplash.com/photo-1508804185872-d7badad00f7d?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'TH',
+      name: 'バンコク（タイ）',
+      flag: '🇹🇭',
+      area: 'se_asia',
+      level: 2,
+      flightFromJP: '約6時間',
+      budget: '約4.8万〜',
+      tag: 'コスパ最強',
+      image: 'https://images.unsplash.com/photo-1508009603885-50cf7c579365?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'SG',
+      name: 'シンガポール',
+      flag: '🇸🇬',
+      area: 'se_asia',
+      level: 2,
+      flightFromJP: '約7時間',
+      budget: '約7万〜',
+      tag: '治安◎で安心',
+      image: 'https://images.unsplash.com/photo-1525625293386-3f8f99389edd?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'US',
+      name: 'ハワイ（アメリカ）',
+      flag: '🇺🇸',
+      area: 'north_america',
+      level: 2,
+      flightFromJP: '約7時間',
+      budget: '約9.5万〜',
+      tag: '王道リゾート',
+      image: 'https://images.unsplash.com/photo-1507876466758-bc54f38480c6?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'IT',
+      name: 'ローマ（イタリア）',
+      flag: '🇮🇹',
+      area: 'europe',
+      level: 2,
+      flightFromJP: '約14時間',
+      budget: '約12万〜',
+      tag: '欧州デビュー',
+      image: 'https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'IS',
+      name: 'レイキャビク（アイスランド）',
+      flag: '🇮🇸',
+      area: 'europe',
+      level: 3,
+      flightFromJP: '約16時間〜',
+      budget: '約20万〜',
+      tag: '絶景・オーロラ',
+      image: 'https://images.unsplash.com/photo-1504893524553-b855bce32c67?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'MA',
+      name: 'マラケシュ（モロッコ）',
+      flag: '🇲🇦',
+      area: 'africa',
+      level: 3,
+      flightFromJP: '約18時間〜',
+      budget: '約16万〜',
+      tag: '異世界体験',
+      image: 'https://images.unsplash.com/photo-1539020140153-e479b8c22e70?auto=format&fit=crop&w=400&q=70'
+    },
+    {
+      code: 'PE',
+      name: 'クスコ（ペルー）',
+      flag: '🇵🇪',
+      area: 'south_america',
+      level: 3,
+      flightFromJP: '約24時間〜',
+      budget: '約25万〜',
+      tag: '一度は行きたい',
+      image: 'https://images.unsplash.com/photo-1526392060635-9d6019884377?auto=format&fit=crop&w=400&q=70'
+    }
+  ];
+
+  // レコメンド欄を自動で検索バーの下に差し込む
+  function mountRecommendSection() {
+    if (document.getElementById('recommend-section')) return;
+
+    const section = document.createElement('section');
+    section.id = 'recommend-section';
+    section.className = 'recommend-card';
+    section.setAttribute('aria-label', '海外レコメンド');
+    section.innerHTML = `
+      <div class="recommend-header">
+        <h3 class="recommend-title">
+          ✈️ 次の旅先を見つけよう！<span class="badge-new">NEW!</span>
+        </h3>
+        <p id="recommend-subtitle" class="recommend-subtitle"></p>
+      </div>
+      <div id="recommend-list" class="recommend-scroll"></div>
+      <div id="recommend-challenge" class="recommend-challenge"></div>
+    `;
+
+    // 検索入力欄（placeholderに「検索」を含むinput）を探してその直後に配置
+    const searchInput = document.querySelector('input[placeholder*="検索"], input[placeholder*="グアム"]');
+    if (searchInput && searchInput.parentElement) {
+      const target = searchInput.closest('div, form') || searchInput;
+      target.insertAdjacentElement('afterend', section);
+    } else {
+      // 見つからない場合は画面下部に配置
+      document.body.appendChild(section);
+    }
+  }
+
+  function getPersonalizedRecommendations(userStamps, residenceCode = 'JP') {
+    const visitedCodes = Object.keys(userStamps).filter(code => userStamps[code] >= 2);
+    const overseasVisited = visitedCodes.filter(code => code !== residenceCode);
+    const isNoOverseasYet = overseasVisited.length === 0;
+
+    const candidates = RECOMMEND_DESTINATIONS.filter(d => !visitedCodes.includes(d.code));
+    let subtitle = '';
+    let scored = [];
+
+    if (residenceCode === 'JP' && isNoOverseasYet) {
+      subtitle = '初めての海外旅行におすすめ！日本から近い安心エリア';
+      scored = candidates.map(d => ({
+        ...d,
+        score: d.level === 1 ? 100 : (d.level === 2 ? 50 : 10)
+      }));
+    } else if (overseasVisited.length <= 3) {
+      subtitle = '次は少し足を伸ばしてみない？あなたにぴったりの旅先';
+      const visitedAreas = new Set(
+        RECOMMEND_DESTINATIONS.filter(d => overseasVisited.includes(d.code)).map(d => d.area)
+      );
+      scored = candidates.map(d => {
+        let score = d.level === 2 ? 80 : (d.level === 1 ? 60 : 30);
+        if (!visitedAreas.has(d.area)) score += 25;
+        return { ...d, score };
+      });
+    } else {
+      subtitle = '旅慣れたあなたへ！まだ見ぬ世界を広げよう';
+      const visitedAreas = new Set(
+        RECOMMEND_DESTINATIONS.filter(d => overseasVisited.includes(d.code)).map(d => d.area)
+      );
+      scored = candidates.map(d => {
+        let score = d.level === 3 ? 90 : (d.level === 2 ? 70 : 20);
+        if (!visitedAreas.has(d.area)) score += 30;
+        return { ...d, score };
+      });
+    }
+
+    const items = scored.sort((a, b) => b.score - a.score).slice(0, 5);
+    const eastAsiaTargets = ['KR', 'TW', 'CN'];
+    const eastAsiaDone = eastAsiaTargets.filter(c => visitedCodes.includes(c)).length;
+    const challenge = eastAsiaDone < eastAsiaTargets.length
+      ? {
+          title: `東アジア制覇まであと ${eastAsiaTargets.length - eastAsiaDone} カ国！`,
+          desc: '韓国・台湾・中国をWISHして計画してみよう'
+        }
+      : {
+          title: '東アジア制覇おめでとう！次は東南アジア・欧州へ',
+          desc: '未訪問エリアの国を1つWISHに追加しよう'
+        };
+
+    return { subtitle, items, challenge };
+  }
+
+  function renderRecommendations(userStamps = { JP: 5 }, onToggleWish) {
+    mountRecommendSection();
+    const residenceCode = Object.keys(userStamps).find(code => userStamps[code] === 5) || 'JP';
+    const { subtitle, items, challenge } = getPersonalizedRecommendations(userStamps, residenceCode);
+
+    document.getElementById('recommend-subtitle').textContent = subtitle;
+    const listEl = document.getElementById('recommend-list');
+    listEl.innerHTML = '';
+
+    items.forEach(item => {
+      const isWished = userStamps[item.code] === 1;
+      const card = document.createElement('div');
+      card.className = 'rec-item';
+      card.innerHTML = `
+        <img src="${item.image}" alt="${item.name}" loading="lazy" />
+        <button class="rec-wish-btn ${isWished ? 'is-wished' : ''}" type="button">
+          ${isWished ? '★ WISH済' : '♡ WISH'}
+        </button>
+        <div class="rec-overlay">
+          <div class="rec-country">${item.flag} ${item.name}</div>
+          <div class="rec-meta">✈️ ${item.flightFromJP} / ${item.budget}</div>
+          <span class="rec-reason">${item.tag}</span>
+        </div>
+      `;
+      card.querySelector('.rec-wish-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (typeof onToggleWish === 'function') {
+          onToggleWish(item.code, isWished ? 0 : 1);
+        }
+      });
+      listEl.appendChild(card);
+    });
+
+    document.getElementById('recommend-challenge').innerHTML = `
+      <div>
+        🏆 ${challenge.title}
+        <small>${challenge.desc}</small>
+      </div>
+      <span style="font-size:16px; color:#8fa0bd;">›</span>
+    `;
+  }
+
+  // グローバルから呼べるように公開
+  window.renderTravelRecommendations = renderRecommendations;
+
+  // 初回ロード時にまず表示（デフォルト：日本居住・海外未経験）
+  document.addEventListener('DOMContentLoaded', () => {
+    const demoStamps = { JP: 5 };
+    renderRecommendations(demoStamps, (code, newLevel) => {
+      demoStamps[code] = newLevel;
+      renderRecommendations(demoStamps, arguments.callee);
+    });
+  });
+})();
+</script>
 </html>
