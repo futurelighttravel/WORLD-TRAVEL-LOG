@@ -2080,6 +2080,20 @@
           .on("click", (event, d) => { event.stopPropagation(); openLevelModal(d.id); });
 
         paintMap();
+　　　　　if (window.renderWishShowcase) {
+ 　　　　 const sourceMap = window.userLevels || window.stamps || window.levels || window.state?.levels || {};
+ 　　　　 const nameMap = window.countryNames || window.COUNTRY_NAMES || {};
+  　　　　const wishList = Object.entries(sourceMap)
+    　　　.filter(([, lv]) => Number(lv) === 1 || lv === 'wish')
+    　　　 .map(([code]) => ({
+      　　code,
+     　　 name: nameMap[code] || code
+   　　　 }));
+　　　　  window.renderWishShowcase(wishList, (code) => {
+   　　　 if (typeof openLevelModal === 'function') openLevelModal(code);
+ 　　　　 });
+ 　　　}
+　　　　syncCurrentUserRanking();
         syncCurrentUserRanking();
         applyI18n();
       } catch (err) {
