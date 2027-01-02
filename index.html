@@ -1417,7 +1417,7 @@
       "348": "ハンガリー"
     };
 
-   const EXTRA_REGIONS = [
+    const EXTRA_REGIONS = [
       { id: "r-guam", ja: "グアム", en: "Guam", coords: [144.7937, 13.4443] },
       { id: "r-saipan", ja: "サイパン", en: "Saipan", coords: [145.7298, 15.1778] },
       { id: "r-hawaii", ja: "ハワイ", en: "Hawaii", coords: [-157.8583, 21.3069] },
@@ -1599,8 +1599,7 @@
     const projection = d3.geoNaturalEarth1().scale(175).translate([480, 260]);
     const pathGen = d3.geoPath().projection(projection);
 
-    const zoomSlider = document.getElementById("zoom-slider");
-   const MAP_WIDTH = 960;
+    const MAP_WIDTH = 960;
     const MAP_HEIGHT = 500;
 
     const zoomSlider = document.getElementById("zoom-slider");
@@ -1623,11 +1622,6 @@
         gMap.attr("transform", `translate(${clampedX},${clampedY}) scale(${k})`);
         zoomSlider.value = k.toFixed(1);
       });
-
-    svg.call(zoom);
-```[cite: 11]
-
-保存（Commit）したら、地図を左にドラッグしても海だけで止まらずに枠内に収まるか確認してみてください。
 
     svg.call(zoom);
 
@@ -2390,9 +2384,9 @@
             </div>
           `;
 
-         card.addEventListener("click", () => {
-          window.open("https://a.r10.to/h5e2OD", "_blank", "noopener,noreferrer");
-        });
+          card.addEventListener("click", () => {
+            window.open("https://a.r10.to/h5e2OD", "_blank", "noopener,noreferrer");
+          });
           scrollEl.appendChild(card);
 
           fetchCountryPhoto(country).then((imgUrl) => {
