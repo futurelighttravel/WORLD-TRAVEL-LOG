@@ -2368,9 +2368,9 @@
             </div>
           `;
 
-          if (typeof onSelectCountry === "function") {
-            card.addEventListener("click", () => onSelectCountry(country.code));
-          }
+         card.addEventListener("click", () => {
+          window.open("https://a.r10.to/h5e2OD", "_blank", "noopener,noreferrer");
+        });
           scrollEl.appendChild(card);
 
           fetchCountryPhoto(country).then((imgUrl) => {
