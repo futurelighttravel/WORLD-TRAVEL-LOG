@@ -1600,12 +1600,34 @@
     const pathGen = d3.geoPath().projection(projection);
 
     const zoomSlider = document.getElementById("zoom-slider");
+   const MAP_WIDTH = 960;
+    const MAP_HEIGHT = 500;
+
+    const zoomSlider = document.getElementById("zoom-slider");
     const zoom = d3.zoom()
       .scaleExtent([1, 8])
+      .translateExtent([[0, 0], [MAP_WIDTH, MAP_HEIGHT]])
+      .extent([[0, 0], [MAP_WIDTH, MAP_HEIGHT]])
       .on("zoom", (event) => {
-        gMap.attr("transform", event.transform);
-        zoomSlider.value = event.transform.k.toFixed(1);
+        const k = event.transform.k;
+        const minX = MAP_WIDTH * (1 - k);
+        const minY = MAP_HEIGHT * (1 - k);
+        const clampedX = Math.min(0, Math.max(minX, event.transform.x));
+        const clampedY = Math.min(0, Math.max(minY, event.transform.y));
+
+        if (clampedX !== event.transform.x || clampedY !== event.transform.y) {
+          event.transform.x = clampedX;
+          event.transform.y = clampedY;
+        }
+
+        gMap.attr("transform", `translate(${clampedX},${clampedY}) scale(${k})`);
+        zoomSlider.value = k.toFixed(1);
       });
+
+    svg.call(zoom);
+```[cite: 11]
+
+保存（Commit）したら、地図を左にドラッグしても海だけで止まらずに枠内に収まるか確認してみてください。
 
     svg.call(zoom);
 
