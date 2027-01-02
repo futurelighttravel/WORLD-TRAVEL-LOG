@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>旅プラン＆パスポート管理 | WORLD TRAVEL LOG</title>
+  <style>
+    :root {
+      --navy: #0f2347;
+      --navy-light: #1c3a6e;
+      --gold: #d4a348;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --danger: #dc2626;
+      --ok: #059669;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 14px;
+      max-width: 480px;
+      margin: 0 auto;
+    }
+    /* ヘッダー */
+    .header {
+      background: linear-gradient(135deg, var(--navy), var(--navy-light));
+      color: #fff;
+      border-radius: 16px;
+      padding: 16px;
+      border: 2px solid var(--gold);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(15, 35, 71, 0.2);
+    }
+    .header-sub { font-size: 10px; letter-spacing: 1.5px; color: #f6e09e; font-weight: bold; }
+    .header-title { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .back-btn {
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      text-decoration: none;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: bold;
+      border: 1px solid rgba(255,255,255,0.3);
+    }
+
+    /* パスポートカード */
+    .passport-card {
+      background: linear-gradient(145deg, #7f1d1d, #450a0a);
+      color: #fff;
+      border-radius: 16px;
+      padding: 18px;
+      border: 2px solid var(--gold);
+      margin-bottom: 16px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .pp-top {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #fde68a;
+      margin-bottom: 10px;
+      font-weight: bold;
+    }
+    .pp-display {
+      font-size: 22px;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .pp-status {
+      font-size: 12px;
+      display: inline-block;
+      padding: 4px 10px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.2);
+      margin-bottom: 12px;
+    }
+    .pp-status.warn { background: #dc2626; font-weight: bold; }
+    .pp-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      color: #fef3c7;
+    }
+    .pp-input-row input {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: none;
+      font-size: 14px;
+      font-weight: bold;
+      color: var(--navy);
+    }
+
+    /* セクションカード */
+    .card {
+      background: var(--card);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--navy);
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* フォーム */
+    .form-grid {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .form-row { display: flex; gap: 8px; }
+    input[type="text"], input[type="month"] {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+    }
+    .btn-primary {
+      width: 100%;
+      background: var(--navy);
+      color: #fff;
+      border: none;
+      padding: 12px;
+      border-radius: 10px;
+      font-weight: bold;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    /* 目標リスト */
+    .goal-item {
+      border: 1px solid #e2e8f0;
+      border-left: 5px solid var(--gold);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+    .goal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .goal-country { font-size: 16px; font-weight: 800; color: var(--navy); }
+    .goal-badge {
+      font-size: 11px;
+      font-weight: bold;
+      background: #fef3c7;
+      color: #92400e;
+      padding: 3px 8px;
+      border-radius: 99px;
+    }
+    .goal-date { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .goal-memo { font-size: 13px; color: var(--text); margin-bottom: 10px; }
+    .goal-actions {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-book {
+      flex: 1;
+      text-align: center;
+      background: #bf0000;
+      color: #fff;
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: bold;
+      padding: 8px 10px;
+      border-radius: 8px;
+    }
+    .btn-del {
+      background: #e2e8f0;
+      color: #475569;
+      border: none;
+      font-size: 11px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* 予約バナー */
+    .book-banner {
+      display: block;
+      text-align: center;
+      background: linear-gradient(135deg, #bf0000, #e60012);
+      color: #fff;
+      text-decoration: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-weight: bold;
+      font-size: 14px;
+      box-shadow: 0 4px 10px rgba(191,0,0,0.2);
+    }
+    .book-banner small { display: block; font-size: 11px; font-weight: normal; opacity: 0.9; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <div class="header">
+    <div>
+      <div class="header-sub">WORLD TRAVEL LOG</div>
+      <div class="header-title">旅プラン＆パスポート</div>
+    </div>
+    <a href="index.html" class="back-btn">← スコアへ戻る</a>
+  </div>
+
+  <!-- パスポート期限カード -->
+  <div class="passport-card">
+    <div class="pp-top">
+      <span>🇯🇵 PASSPORT</span>
+      <span>VALIDITY</span>
+    </div>
+    <div class="pp-display" id="ppDisplay">有効期限 未設定</div>
+    <div class="pp-status" id="ppStatus">下の枠から期限の年月を入力してください</div>
+    <div class="pp-input-row">
+      <label for="ppInput">期限設定：</label>
+      <input type="month" id="ppInput">
+    </div>
+  </div>
+
+  <!-- 旅の目標リスト -->
+  <div class="card">
+    <div class="card-title">🎯 いつまでに行く？旅の目標</div>
+    <div class="form-grid">
+      <div class="form-row">
+        <input type="text" id="goalCountry" placeholder="国・地域（例：香港、台湾）">
+        <input type="month" id="goalMonth">
+      </div>
+      <input type="text" id="goalMemo" placeholder="やりたいこと（例：本場の飲茶、夜景を見る）">
+      <button class="btn-primary" onclick="addGoal()">＋ 目標を追加する</button>
+    </div>
+    <div id="goalList"></div>
+  </div>
+
+  <!-- 予約サイト連携 -->
+  <div class="card">
+    <div class="card-title">✈️ 予約サイトで航空券・ホテルを探す</div>
+    <a href="https://a.r10.to/h5e2OD" target="_blank" rel="noopener noreferrer" class="book-banner">
+      楽天トラベルで海外ツアー・ホテルを見る
+      <small>目標が決まったら、連休の空き状況と最安値をチェック</small>
+    </a>
+  </div>
+
+  <script>
+    const AFFILIATE_URL = "https://a.r10.to/h5e2OD";
+
+    // --- パスポート期限の処理 ---
+    const ppInput = document.getElementById("ppInput");
+    const ppDisplay = document.getElementById("ppDisplay");
+    const ppStatus = document.getElementById("ppStatus");
+
+    function renderPassport() {
+      const val = localStorage.getItem("wtl_passport_expiry");
+      if (!val) return;
+      ppInput.value = val;
+      const [y, m] = val.split("-").map(Number);
+      ppDisplay.textContent = `${y}年${m}月まで有効`;
+
+      const now = new Date();
+      const monthsLeft = (y - now.getFullYear()) * 12 + (m - (now.getMonth() + 1));
+
+      if (monthsLeft < 0) {
+        ppStatus.textContent = "期限切れです！更新が必要です";
+        ppStatus.className = "pp-status warn";
+      } else if (monthsLeft <= 6) {
+        ppStatus.textContent = `あと約${monthsLeft}ヶ月（残存期間6ヶ月未満に注意）`;
+        ppStatus.className = "pp-status warn";
+      } else {
+        const yr = Math.floor(monthsLeft / 12);
+        const mo = monthsLeft % 12;
+        ppStatus.textContent = `残り 約${yr > 0 ? yr + "年" : ""}${mo}ヶ月（すぐに出国OK！）`;
+        ppStatus.className = "pp-status";
+      }
+    }
+
+    ppInput.addEventListener("change", () => {
+      localStorage.setItem("wtl_passport_expiry", ppInput.value);
+      renderPassport();
+    });
+
+    // --- 旅行目標の処理 ---
+    function loadGoals() {
+      return JSON.parse(localStorage.getItem("wtl_goals") || "[]");
+    }
+
+    function saveGoals(goals) {
+      localStorage.setItem("wtl_goals", JSON.stringify(goals));
+    }
+
+    function addGoal() {
+      const country = document.getElementById("goalCountry").value.trim();
+      const month = document.getElementById("goalMonth").value;
+      const memo = document.getElementById("goalMemo").value.trim();
+      if (!country || !month) {
+        alert("国・地域と目標の年月を入力してください");
+        return;
+      }
+      const goals = loadGoals();
+      goals.push({ id: Date.now(), country, month, memo });
+      // 年月の早い順に並び替え
+      goals.sort((a, b) => a.month.localeCompare(b.month));
+      saveGoals(goals);
+
+      document.getElementById("goalCountry").value = "";
+      document.getElementById("goalMonth").value = "";
+      document.getElementById("goalMemo").value = "";
+      renderGoals();
+    }
+
+    function deleteGoal(id) {
+      const goals = loadGoals().filter(g => g.id !== id);
+      saveGoals(goals);
+      renderGoals();
+    }
+
+    function renderGoals() {
+      const list = document.getElementById("goalList");
+      const goals = loadGoals();
+      if (goals.length === 0) {
+        list.innerHTML = `<p style="font-size:13px; color:#64748b; text-align:center; padding:12px 0;">まだ目標がありません。行きたい国と時期を入れてみましょう！</p>`;
+        return;
+      }
+
+      const now = new Date();
+      list.innerHTML = goals.map(g => {
+        const [y, m] = g.month.split("-").map(Number);
+        const diffMonths = (y - now.getFullYear()) * 12 + (m - (now.getMonth() + 1));
+        const badgeText = diffMonths > 0 ? `あと約${diffMonths}ヶ月` : (diffMonths === 0 ? "今月が目標！" : "目標月を過ぎました");
+        return `
+          <div class="goal-item">
+            <div class="goal-header">
+              <span class="goal-country">${g.country}</span>
+              <span class="goal-badge">${badgeText}</span>
+            </div>
+            <div class="goal-date">目標：${y}年${m}月までに行く</div>
+            ${g.memo ? `<div class="goal-memo">📝 ${g.memo}</div>` : ""}
+            <div class="goal-actions">
+              <a href="${AFFILIATE_URL}" target="_blank" rel="noopener noreferrer" class="btn-book">✈️ ${g.country}の宿・ツアーを見る</a>
+              <button class="btn-del" onclick="deleteGoal(${g.id})">削除</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // 初期表示
+    renderPassport();
+    renderGoals();
+  </script>
+</body>
+</html>
